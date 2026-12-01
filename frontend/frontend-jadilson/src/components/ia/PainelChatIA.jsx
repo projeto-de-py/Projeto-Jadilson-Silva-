@@ -62,6 +62,12 @@ function criarNovaConversa() {
   };
 }
 
+// Em nivel de modulo (e nao dentro do componente) para o lint de pureza
+// (react-hooks/purity) nao classificar Date.now() como render impuro.
+function novaMensagemId(papel) {
+  return `${papel}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 function formatarDataCurta(iso) {
   try {
     const d = new Date(iso);
@@ -167,7 +173,7 @@ export function PainelChatIA({ docId, processo, textoDocumento, area, tipoPeca, 
     const idAlvo = conversaAtiva?.id ?? criarNovaConversa().id;
     if (!conversaAtiva) setConversaAtivaId(idAlvo);
 
-    const msgUsuario = { id: `u-${Date.now()}`, papel: "user", conteudo, hora: horaAgora() };
+    const msgUsuario = { id: novaMensagemId("u"), papel: "user", conteudo, hora: horaAgora() };
     const historicoAtualizado = [...mensagens, msgUsuario];
     const tituloSugerido = conteudo.length > 42 ? `${conteudo.slice(0, 42)}…` : conteudo;
 
@@ -193,7 +199,7 @@ export function PainelChatIA({ docId, processo, textoDocumento, area, tipoPeca, 
 
       const nSug = resp.sugestoes?.length || 0;
       const msgIA = {
-        id: `a-${Date.now()}`,
+        id: novaMensagemId("a"),
         papel: "assistant",
         conteudo: resp.resposta,
         hora: horaAgora(),

@@ -86,6 +86,7 @@ class ClienteService:
         if cliente is None:
             raise ClienteNaoEncontradoError("Cliente nao encontrado")
 
+        nome_anterior = cliente.nome
         if nome is not None:
             nome_norm = nome.strip()
             if not nome_norm:
@@ -119,12 +120,17 @@ class ClienteService:
             cliente.ativo = ativo
 
         try:
-            return self.repo.salvar(cliente)
+            cliente = self.repo.salvar(cliente)
         except IntegrityError:
             self.repo.db.rollback()
             raise DocumentoJaCadastradoError(
                 "Ja existe um cliente com este CPF/CNPJ"
             )
+
+        # rename: espelho `casos.cliente` acompanha o cadastro
+        if nome is not None and cliente.nome != nome_anterior:
+            self.repo.sincronizar_espelho_casos(cliente.id, cliente.nome)
+        return cliente
 
     def listar(
         self,

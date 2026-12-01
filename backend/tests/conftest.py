@@ -8,13 +8,13 @@ import itertools
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.config import get_settings
 from app.core.security import hash_senha
-from app.database import Base, get_db
+from app.database import Base, ativar_fks_sqlite, get_db
 from app.main import create_app
 from app.models.caso import Caso
 from app.models.cliente import Cliente
@@ -57,6 +57,9 @@ def isolar_integracoes_externas(monkeypatch):
     """
     cfg = get_settings()
     monkeypatch.setattr(cfg, "ia_provedor", "simulado")
+    # .env pode ter IA_MASCARAR_NOMES=true; aqui o padrao e DESLIGADO para a
+    # suíte nao depender do modelo NER - cada teste liga se quiser.
+    monkeypatch.setattr(cfg, "ia_mascarar_nomes", False)
     # A varredura usa SessionLocal (banco real). Nos testes ela e substituida
     # pelas chamadas explicitas as rotinas de geracao nos proprios testes.
     monkeypatch.setattr(cfg, "notificacoes_varredura_minutos", 0)
@@ -97,6 +100,7 @@ def engine():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,  # todas as sessoes compartilham a mesma conexao
     )
+    event.listen(eng, "connect", ativar_fks_sqlite)  # FKs valem nos testes
     Base.metadata.create_all(eng)
     yield eng
     Base.metadata.drop_all(eng)

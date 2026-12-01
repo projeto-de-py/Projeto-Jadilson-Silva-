@@ -33,7 +33,8 @@ import {
 import { Button, Select, Badge, useToast } from "@/components/ui";
 import { CaixaIA } from "@/components/ia/CaixaIA";
 import { CartaoSugestao } from "@/components/ia/CartaoSugestao";
-import { DiffSugestao, conteudoParaDiff } from "@/components/ia/DiffSugestao";
+import { conteudoParaDiff } from "@/lib/ia";
+import { DiffSugestao } from "@/components/ia/DiffSugestao";
 import { PainelChatIA } from "@/components/ia/PainelChatIA";
 import { PainelEntidades } from "@/components/ia/PainelEntidades";
 import { ModalAssinatura } from "@/components/financeiro/ModalAssinatura";

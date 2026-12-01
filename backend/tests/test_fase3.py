@@ -75,6 +75,26 @@ class TestValidacaoCNJ:
         esperado = "00000013520268260100"
         assert normalizar_numero_processo("0000001-35.2026.8.26.0100") == esperado
         assert normalizar_numero_processo(esperado) == esperado
+        # formatacao legitima: espacos e barras tambem sao aceitos
+        assert normalizar_numero_processo("0000001 35 2026 8 26 0100") == esperado
+        assert normalizar_numero_processo("0000001/35/2026/8/26/0100") == esperado
+
+    def test_normalizar_rejeita_caracteres_fora_do_formato(self):
+        from app.core.validacao import (
+            NumeroProcessoInvalidoError,
+            normalizar_numero_processo,
+        )
+
+        # sem a allowlist a normalizacao descartaria o lixo e aceitaria os
+        # 20 digitos restantes se o DV fechar
+        for entrada in (
+            "abc0000001-35.2026.8.26.0100",
+            "0000001-35.2026.8.26.0100;drop table",
+            "0000001-35.2026.8.26.0100!",
+            "<script>0000001-35.2026.8.26.0100</script>",
+        ):
+            with pytest.raises(NumeroProcessoInvalidoError, match="caracteres"):
+                normalizar_numero_processo(entrada)
 
     def test_normalizar_rejeita_dd_incorreto(self):
         from app.core.validacao import (

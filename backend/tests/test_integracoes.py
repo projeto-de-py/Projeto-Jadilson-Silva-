@@ -492,7 +492,9 @@ class TestProvedorOpenRouter:
         enviado = json.dumps(vistos[0], ensure_ascii=False)
         for dado in ("123.456.789-09", "12.345.678/0001-90", "maria@x.com", "99999-1234", "111.222.333-44"):
             assert dado not in enviado
-        assert "[CPF]" in enviado and "[E-MAIL]" in enviado
+        # marcadores reversiveis do pseudonimizador ([CPF_1], [EMAIL_1], ...)
+        assert "[CPF_" in enviado and "[CNPJ_" in enviado
+        assert "[EMAIL_" in enviado and "[TELEFONE_" in enviado
         assert resp.json()["simulado"] is False and resp.json()["provedor"] == "openrouter"
 
     def test_prompt_de_sistema_inclui_exemplos_few_shot_da_materia(self):

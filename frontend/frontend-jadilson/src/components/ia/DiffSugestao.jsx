@@ -1,19 +1,5 @@
 import { IconCheckmark, IconXmark } from "symbols-react";
-import { sanitizarHtml } from "@/lib/ia";
-
-/**
- * Se o HTML sanitizado for apenas um único `<p>...</p>` sem outros blocos dentro,
- * devolve o conteúdo interno para substituições inline dentro de um parágrafo.
- */
-export function conteudoParaDiff(html, inline) {
-  const limpo = sanitizarHtml(html || "").trim();
-  if (!inline) return limpo;
-  const match = limpo.match(/^<p>([\s\S]*?)<\/p>$/i);
-  if (match && !/<(?:p|h[1-6]|ul|ol|li|blockquote)\b/i.test(match[1])) {
-    return match[1];
-  }
-  return limpo;
-}
+import { conteudoParaDiff } from "@/lib/ia";
 
 /**
  * Diff inline estilo Antigravity: o texto antigo já aparece marcado em vermelho

@@ -8,11 +8,14 @@ Regras:
   inferir, entao ninguem mais cria, edita, move ou exclui;
 - `cliente_id` e `pasta_id` sao apenas organizacao da tela. Se o documento
   tambem tem caso, o cliente informado tem que ser o cliente daquele caso;
+- o `html` e saneado na escrita (app/core/html.py): serve para importacao
+  `.html` e para o conteudo vindo do editor/IA;
 - mover de pasta NAO muda `atualizado_em` (nao e edicao de conteudo).
 """
 
 from typing import Any
 
+from app.core.html import sanitizar_documento_html
 from app.models.caso import Caso
 from app.models.documento import Documento
 from app.models.usuario import Usuario, utcnow
@@ -81,7 +84,7 @@ class DocumentoService:
             titulo=dados.titulo.strip(),
             area=dados.area,
             tipo=dados.tipo,
-            html=dados.html,
+            html=sanitizar_documento_html(dados.html),
             caso_id=caso.id if caso else None,
             cliente_id=dados.cliente_id,
             pasta_id=dados.pasta_id,
@@ -100,6 +103,8 @@ class DocumentoService:
         campos = dados.model_dump(exclude_unset=True)
         if "titulo" in campos and campos["titulo"] is not None:
             campos["titulo"] = campos["titulo"].strip()
+        if "html" in campos and campos["html"] is not None:
+            campos["html"] = sanitizar_documento_html(campos["html"])
 
         caso = None
         if "caso_id" in campos:

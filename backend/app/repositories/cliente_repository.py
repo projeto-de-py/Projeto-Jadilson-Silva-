@@ -7,6 +7,7 @@ from app.models.assinatura import Assinatura
 from app.models.caso import Caso
 from app.models.cliente import Cliente
 from app.models.cobranca import Cobranca
+from app.models.documento import Documento
 from app.models.usuario import Usuario
 from app.repositories.escopo import condicao_cliente_visivel
 
@@ -79,11 +80,33 @@ class ClienteRepository:
         self.db.refresh(cliente)
         return cliente
 
+    def sincronizar_espelho_casos(self, cliente_id: int, nome: str) -> None:
+        """Atualiza o espelho `casos.cliente` quando o nome do cliente muda.
+
+        `casos.cliente` e uma copia do cadastro mantida por compatibilidade
+        com o frontend; sem esta sincronizacao um rename deixaria os casos
+        exibindo o nome antigo.
+        """
+        self.db.execute(
+            update(Caso)
+            .where(Caso.cliente_id == cliente_id)
+            .values(cliente=nome)
+        )
+        self.db.commit()
+
     def remover(self, cliente: Cliente) -> None:
+        # documentos: SET NULL explicito (no SQLite a FK so vale com o
+        # PRAGMA foreign_keys=ON; em MySQL o FK ja faria isto).
+        self.db.execute(
+            update(Documento)
+            .where(Documento.cliente_id == cliente.id)
+            .values(cliente_id=None)
+        )
+        # casos: desvincula e limpa o espelho do nome (evita nome orfao).
         self.db.execute(
             update(Caso)
             .where(Caso.cliente_id == cliente.id)
-            .values(cliente_id=None)
+            .values(cliente_id=None, cliente="")
         )
         self.db.execute(
             update(Assinatura)

@@ -9,6 +9,11 @@ import re
 # Caracteres de formatacao aceitos em documentos/telefones (pontos, tracos etc.)
 _FORMATACAO = re.compile(r"[.\-/\s()]")
 _NAO_DIGITOS = re.compile(r"\D")
+# Formato aceito em numero CNJ antes da normalizacao: digitos e apenas os
+# separadores do padrao (0001234-56.2025.8.26.0100). Qualquer outra coisa
+# (letras, simbolos) e rejeitada ANTES de `digitos()` - sem esta checagem a
+# normalizacao descartaria o lixo e aceitaria o resto se os 20 digitos fecharem.
+_FORMATACAO_CNJ = re.compile(r"[0-9.\-/\s()]+")
 
 
 class DocumentoInvalidoError(ValueError):
@@ -149,6 +154,11 @@ def normalizar_numero_processo(valor: str | None) -> str | None:
     bruto = str(valor).strip()
     if not bruto:
         return None
+    if not _FORMATACAO_CNJ.fullmatch(bruto):
+        raise NumeroProcessoInvalidoError(
+            "Numero de processo contem caracteres invalidos "
+            "(use apenas digitos e a formatacao CNJ)"
+        )
     apenas = digitos(bruto)
     if len(apenas) != 20:
         raise NumeroProcessoInvalidoError(

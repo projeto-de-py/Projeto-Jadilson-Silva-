@@ -280,6 +280,90 @@ function escapar(t) {
   return String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// --------------------------------------------------------------- sanitizacao
+// Mesma regra do backend (app/core/html.py): defesa em profundidade nos dois
+// pontos em que o HTML armazenado sai para uma janela nova/elemento da pagina
+// (document.write executa <script>; entao o conteudo e limpo antes).
+
+const TAGS_DOC = new Set([
+  "P", "H1", "H2", "H3", "H4", "H5", "H6",
+  "UL", "OL", "LI", "DL", "DT", "DD",
+  "BLOCKQUOTE", "HR", "BR", "PRE", "CODE",
+  "STRONG", "B", "EM", "I", "U", "S", "STRIKE", "DEL",
+  "SUB", "SUP", "MARK", "SPAN", "A",
+  "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD",
+  "CAPTION", "COLGROUP", "COL",
+]);
+const TAGS_DESCARTAR = new Set([
+  "SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "TEMPLATE",
+  "NOSCRIPT", "SVG", "MATH", "FORM", "INPUT", "BUTTON", "SELECT",
+  "OPTION", "TEXTAREA", "VIDEO", "AUDIO", "SOURCE", "LINK", "META",
+  "HEAD", "TITLE",
+]);
+const PROPS_STYLE = new Set([
+  "text-align", "color", "background-color",
+  "font-weight", "font-style", "font-size",
+  "text-decoration", "vertical-align", "width",
+]);
+const VALOR_STYLE = /^[#a-zA-Z0-9(),.%\s:/-]+$/;
+
+function estilosPermitidos(valor) {
+  return String(valor || "")
+    .split(";")
+    .map((item) => {
+      const [prop, ...resto] = item.split(":");
+      const nome = (prop || "").trim().toLowerCase();
+      const vlr = resto.join(":").trim();
+      if (!PROPS_STYLE.has(nome) || !vlr || vlr.length > 64) return null;
+      if (!VALOR_STYLE.test(vlr)) return null;
+      return `${nome}: ${vlr}`;
+    })
+    .filter(Boolean)
+    .join("; ");
+}
+
+/** Remove scripts, atributos de evento e estilos fora da allowlist. */
+export function sanitizarDocumentoHtml(html) {
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const limpar = (no) => {
+    for (const filho of [...no.childNodes]) {
+      if (filho.nodeType === 3) continue; // texto: seguro
+      if (filho.nodeType !== 1) {
+        filho.remove(); // comentarios etc.
+        continue;
+      }
+      if (TAGS_DESCARTAR.has(filho.tagName)) {
+        filho.remove(); // descarta junto com o conteudo
+        continue;
+      }
+      if (!TAGS_DOC.has(filho.tagName)) {
+        limpar(filho); // sanea a subarvore antes de desembrulhar
+        filho.replaceWith(...filho.childNodes);
+        continue;
+      }
+      for (const atributo of [...filho.attributes]) {
+        const nome = atributo.name.toLowerCase();
+        if (nome === "style") {
+          const limpo = estilosPermitidos(atributo.value);
+          if (limpo) filho.setAttribute("style", limpo);
+          else filho.removeAttribute("style");
+        } else if (
+          (nome === "colspan" || nome === "rowspan" || nome === "scope") &&
+          (nome === "scope" || /^\d{1,4}$/.test(atributo.value))
+        ) {
+          // mantem so o atributo de tabela valido
+        } else {
+          filho.removeAttribute(atributo.name);
+        }
+      }
+      limpar(filho);
+    }
+  };
+  limpar(doc.body);
+  return doc.body.innerHTML;
+}
+
 export function exportarDocumentoPdf(titulo, html) {
   const janela = window.open("", "_blank", "width=900,height=1000");
   if (!janela) return false;
@@ -291,7 +375,7 @@ export function exportarDocumentoPdf(titulo, html) {
       body { margin: 0; }
       ${ESTILO_DOCUMENTO}
     </style></head>
-    <body><div class="doc">${html}</div>
+    <body><div class="doc">${sanitizarDocumentoHtml(html)}</div>
     <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
     </body></html>`);
   janela.document.close();
@@ -307,7 +391,7 @@ export async function gerarPdfBase64(html) {
   const { default: html2pdf } = await import("html2pdf.js");
   const raiz = document.createElement("div");
   raiz.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff";
-  raiz.innerHTML = `<style>${ESTILO_DOCUMENTO} .doc { width: 160mm; }</style><div class="doc">${html}</div>`;
+  raiz.innerHTML = `<style>${ESTILO_DOCUMENTO} .doc { width: 160mm; }</style><div class="doc">${sanitizarDocumentoHtml(html)}</div>`;
   document.body.appendChild(raiz);
   try {
     const uri = await html2pdf()

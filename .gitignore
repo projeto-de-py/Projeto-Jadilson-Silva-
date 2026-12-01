@@ -13,6 +13,9 @@ __pycache__/
 # Estado privado dos scripts de preparação MySQL
 backend/.local/
 
+# Backup descartável feito antes da troca da conta admin (não versionar)
+backend/backup_antes_troca_admin.sql
+
 # LeNER-Br baixado por ai-model/scripts/baixar_lener.py (3 MB; não precisa versionar)
 datasets/lener_br/
 

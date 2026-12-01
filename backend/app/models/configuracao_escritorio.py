@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -14,8 +14,17 @@ def utcnow() -> datetime:
 
 class ConfiguracaoEscritorio(Base):
     __tablename__ = "configuracoes_escritorio"
+    # A aplicacao trabalha com UMA configuracao (leitura via LIMIT 1); a
+    # UNIQUE garante essa regra estruturalmente no banco (0016).
+    __table_args__ = (
+        UniqueConstraint("chave", name="uq_config_escritorio_chave"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # Coluna fixa: toda linha vale "unico", entao o banco so aceita uma.
+    chave: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="unico", server_default="unico"
+    )
     nome: Mapped[str] = mapped_column(
         String(160), nullable=False, default="Jadilson Silva Advocacia"
     )

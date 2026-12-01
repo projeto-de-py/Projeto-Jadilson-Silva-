@@ -11,6 +11,7 @@ aplicado sobre a forma normalizada.
 
 import enum
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -94,7 +95,7 @@ class ProcessoJudicial(Base):
     status: Mapped[str] = mapped_column(
         String(30), nullable=False, default=StatusProcesso.DISTRIBUIDO.value
     )
-    valor_causa: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    valor_causa: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     segredo_justica: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )

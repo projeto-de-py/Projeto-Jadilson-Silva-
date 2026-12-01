@@ -84,8 +84,13 @@ class FinanceiroService:
         cliente = self.clientes.buscar_por_id(dados.cliente_id)
         if cliente is None or not cliente.ativo:
             raise RegistroNaoEncontradoError("Cliente nao encontrado")
-        if dados.caso_id is not None and self.casos.db.get(Caso, dados.caso_id) is None:
-            raise RegistroNaoEncontradoError("Caso nao encontrado")
+        if dados.caso_id is not None:
+            caso = self.casos.db.get(Caso, dados.caso_id)
+            if caso is None:
+                raise RegistroNaoEncontradoError("Caso nao encontrado")
+            if caso.cliente_id != cliente.id:
+                # 404 generico (nao revela que o caso existe em outro cliente)
+                raise RegistroNaoEncontradoError("Caso nao encontrado")
         if not cliente.cpf_cnpj:
             raise CobrancaDadosInvalidosError("O cliente precisa ter CPF ou CNPJ cadastrado para receber cobranca.")
 

@@ -186,3 +186,86 @@ class TestDocumentosContrato:
         resp = _doc(client, caso, outro, headers={CSRF: csrf_admin})
         assert resp.status_code == 422
         assert "cliente do caso" in resp.json()["detail"].lower()
+
+
+class TestSanitizacaoHtmlDocumento:
+    """O HTML gravado pelo service passa por app/core/html.py.
+
+    Cobre a rota de criacao, a de edicao e o importador `.html` do frontend
+    (que grava via POST /api/documentos).
+    """
+
+    PERIGOSO = (
+        '<p onclick="alert(1)">ok</p>'
+        "<script>alert(2)</script>"
+        '<iframe src="https://evil.test"></iframe>'
+        '<img src=x onerror="alert(3)">'
+        '<a href="javascript:alert(4)">link</a>'
+        '<style>body{display:none}</style>'
+    )
+
+    def test_criacao_remove_scripts_iframe_e_atributos(
+        self, client, csrf_admin, criar_caso
+    ):
+        caso = criar_caso()
+        resp = _doc(
+            client, caso, headers={CSRF: csrf_admin}, html=self.PERIGOSO
+        )
+        assert resp.status_code == 201, resp.text
+        html = resp.json()["html"]
+        # conteudo perigoso Some por completo (inclusive o texto deles)
+        assert "<script" not in html and "alert(2)" not in html
+        assert "<iframe" not in html and "<img" not in html
+        assert "<style" not in html and "display:none" not in html
+        assert "onclick" not in html and "onerror" not in html
+        assert "javascript:" not in html
+        # o texto legitimo continua
+        assert "<p>ok</p>" in html and "link" in html
+
+    def test_atualizacao_saneia_tambem(self, client, csrf_admin, criar_caso):
+        caso = criar_caso()
+        criado = _doc(client, caso, headers={CSRF: csrf_admin})
+        doc_id = criado.json()["id"]
+        resp = client.patch(
+            f"/api/documentos/{doc_id}",
+            headers={CSRF: csrf_admin},
+            json={"html": '<p>bom</p><script>ruim()</script>'},
+        )
+        assert resp.status_code == 200, resp.text
+        html = resp.json()["html"]
+        assert html == "<p>bom</p>"
+
+    def test_preserva_alinhamento_tabela_e_destaque(
+        self, client, csrf_admin, criar_caso
+    ):
+        caso = criar_caso()
+        rico = (
+            '<p style="text-align: center">centro</p>'
+            '<table><tbody><tr><td colspan="2" style="color: #111">c</td>'
+            "</tr></tbody></table>"
+            '<mark style="background-color: #fff3a3">destaque</mark>'
+            "<h1>Titulo</h1><blockquote>citacao</blockquote>"
+        )
+        resp = _doc(client, caso, headers={CSRF: csrf_admin}, html=rico)
+        assert resp.status_code == 201, resp.text
+        html = resp.json()["html"]
+        assert "text-align: center" in html
+        assert 'colspan="2"' in html
+        assert "background-color: #fff3a3" in html
+        assert "<h1>Titulo</h1>" in html
+        assert "<blockquote>citacao</blockquote>" in html
+
+    def test_estilo_fora_da_allowlist_e_removido(
+        self, client, csrf_admin, criar_caso
+    ):
+        caso = criar_caso()
+        resp = _doc(
+            client,
+            caso,
+            headers={CSRF: csrf_admin},
+            html='<p style="background-image: url(https://evil.test/x); text-align: right">x</p>',
+        )
+        assert resp.status_code == 201, resp.text
+        html = resp.json()["html"]
+        assert "url(" not in html and "background-image" not in html
+        assert "text-align: right" in html
