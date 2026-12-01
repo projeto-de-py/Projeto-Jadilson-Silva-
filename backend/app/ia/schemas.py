@@ -4,10 +4,11 @@ Toda resposta que sai da IA passa por `Sugestao` antes de chegar ao
 advogado: o modelo pode errar o formato, o servidor nao.
 """
 
+import unicodedata
 from enum import Enum
-from typing import Literal
+from typing import Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 
 class AreaIA(str, Enum):
@@ -25,10 +26,22 @@ class TarefaIA(str, Enum):
     LIVRE = "livre"  # qualquer outro pedido escrito pelo advogado
 
 
-Categoria = Literal["digitacao", "gramatica", "estilo", "juridico", "tom", "risco", "conteudo"]
+Categoria = Literal["digitacao", "gramatica", "formatacao", "estilo", "juridico", "tom", "risco", "conteudo"]
 Severidade = Literal["info", "atencao", "critica"]
 TipoSugestao = Literal["Trecho", "Resumo", "Revisão", "Aviso"]
 AcaoSugestao = Literal["inserir", "substituir"]
+
+# Rótulos aceitos em cada campo e o valor usado quando o modelo inventa outro.
+_ROTULOS = {
+    "categoria": (get_args(Categoria), "conteudo"),
+    "severidade": (get_args(Severidade), "info"),
+    "tipo": (get_args(TipoSugestao), "Trecho"),
+    "acao": (get_args(AcaoSugestao), "inserir"),
+}
+
+
+def _sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode().strip().lower()
 
 MAX_TEXTO_DOCUMENTO = 60_000
 MAX_PEDIDO = 2_000
@@ -75,6 +88,18 @@ class Sugestao(BaseModel):
     motivo: str | None = Field(default=None, max_length=500)
     verificar_fonte: bool = False
 
+    @field_validator("categoria", "severidade", "tipo", "acao", mode="before")
+    @classmethod
+    def _rotulo_conhecido(cls, valor, info: ValidationInfo):
+        """Modelos gratuitos às vezes escrevem "Formatação" ou inventam um rótulo. Um rótulo
+        fora da lista vira o padrão do campo, em vez de derrubar a resposta inteira."""
+        aceitos, padrao = _ROTULOS[info.field_name]
+        if isinstance(valor, str):
+            for opcao in aceitos:
+                if _sem_acento(valor) == _sem_acento(opcao):
+                    return opcao
+        return padrao
+
 
 class RespostaModelo(BaseModel):
     """O que o provedor devolve (antes das checagens de saida)."""
@@ -118,11 +143,16 @@ class ChatRequest(BaseModel):
     contexto_processo: str = Field(default="", max_length=4_000)
 
 
+class TranscricaoResponse(BaseModel):
+    texto: str = Field(description="Texto falado no trecho; vazio quando não havia fala.")
+
+
 class RespostaChatModelo(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     resposta: str = Field(default="", max_length=12_000)
-    sugestoes: list[Sugestao] = Field(default_factory=list, max_length=8)
+    # Aceita mais do que mostra: validar_sugestoes corta no limite e avisa. Um teto aqui derrubaria a resposta.
+    sugestoes: list[Sugestao] = Field(default_factory=list, max_length=30)
 
 
 class ChatResponse(BaseModel):

@@ -1,0 +1,20 @@
+# Ditado por voz (app/ia/voz.py) - opcional. Sem estes pacotes a API sobe normalmente e a
+# rota /api/ia/transcrever responde 503.
+#
+# Instalação (Python 3.10 a 3.14):
+#   pip install -r requirements-voz.txt
+#   pip install faster-whisper==1.2.1
+#
+# No Python 3.15 os pacotes `av` e `onnxruntime` ainda não têm versão pronta e o
+# faster-whisper não instala com as dependências. Eles não são usados aqui (o áudio chega em
+# WAV e o silêncio é filtrado por energia), então instale sem eles:
+#   pip install -r requirements-voz.txt
+#   pip install faster-whisper==1.2.1 --no-deps
+#
+# Para baixar o modelo antes do primeiro uso (~480 MB no "small"):
+#   python -m app.ia.voz
+ctranslate2>=4.0,<5
+tokenizers>=0.13,<1
+huggingface_hub>=0.21
+tqdm
+numpy

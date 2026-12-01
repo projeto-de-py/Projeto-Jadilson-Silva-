@@ -1,6 +1,7 @@
 """Fabrica da aplicacao FastAPI."""
 
 import secrets
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -23,6 +24,10 @@ async def lifespan(app: FastAPI):
     # Em producao, aborta o startup se a config de seguranca estiver fraca
     # (ex.: JWT_SECRET default, cookie sem Secure). Em dev, so avisa.
     validar_configuracao_seguranca()
+    if settings.whisper_pre_carregar and "pytest" not in sys.modules:
+        from app.ia import voz
+
+        voz.pre_carregar_em_segundo_plano()
     yield
 
 

@@ -139,33 +139,25 @@
   animation: logo-ia-giro 28s linear infinite;
 }
 
-/* Texto com brilho que passa (etapa atual da IA). */
+/* Etapa atual da IA: o texto pulsa de leve (cor sólida) enquanto ela trabalha. */
 @keyframes texto-shimmer {
-  from {
-    background-position: 200% 0;
+  0%,
+  100% {
+    opacity: 1;
   }
-  to {
-    background-position: -200% 0;
+  50% {
+    opacity: 0.45;
   }
 }
 
 .texto-shimmer {
-  background: linear-gradient(90deg, var(--color-ink-muted) 35%, var(--color-ink) 50%, var(--color-ink-muted) 65%) 0 0 / 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation: texto-shimmer 2.2s linear infinite;
+  color: var(--color-ink);
+  animation: texto-shimmer 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .logo-ia-giro,
   .texto-shimmer {
     animation: none;
-  }
-  .texto-shimmer {
-    -webkit-text-fill-color: currentColor;
-    color: var(--color-ink);
-    background: none;
   }
 }

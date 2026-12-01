@@ -9,6 +9,7 @@ import { sanitizarHtml } from "@/lib/ia";
  */
 const CATEGORIAS = {
   digitacao: "Digitação",
+  formatacao: "Formatação",
   gramatica: "Gramática",
   estilo: "Estilo",
   juridico: "Jurídico",

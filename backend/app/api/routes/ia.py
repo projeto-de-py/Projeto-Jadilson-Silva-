@@ -7,7 +7,7 @@ Seguranca:
 - o servidor nunca devolve o texto dos prompts, so o inventario (nome e versao).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_caso_service, get_current_user, require_admin
@@ -23,7 +23,9 @@ from app.ia.schemas import (
     ControleIAResponse,
     SugerirRequest,
     SugerirResponse,
+    TranscricaoResponse,
 )
+from app.ia import voz
 from app.ia.ner.schemas import EntidadeOut, EntidadesRequest, EntidadesResponse
 from app.ia.ner.servico import ModeloIndisponivelError
 from app.ia.ner.servico import obter_servico as obter_servico_ner
@@ -131,7 +133,45 @@ def entidades(
     return EntidadesResponse(entidades=saida, contagem=contagem, versao_modelo=ner.versao)
 
 
-@router.get("/controle", response_model=ControleIAResponse, summary="Arquivos de controle da IA (admin)")
+_TIPOS_WAV = {"audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"}
+
+
+def get_transcritor() -> voz.TranscritorWhisper:
+    return voz.obter_transcritor()
+
+
+@router.post("/transcrever", response_model=TranscricaoResponse, summary="Transcreve um trecho de ditado (Whisper local)")
+def transcrever(
+    request: Request,
+    audio: UploadFile = File(description="Trecho em WAV mono, 16 bits, 16 kHz (até 30 s)"),
+    contexto: str = Form("", max_length=400, description="Fim do texto já ditado, para manter a coerência"),
+    parcial: bool = Form(False, description="Prévia de um trecho ainda em fala (mais rápida, menos precisa)"),
+    usuario: Usuario = Depends(get_current_user),
+    transcritor: voz.TranscritorWhisper = Depends(get_transcritor),
+) -> TranscricaoResponse:
+    """Privacidade: o áudio é lido na memória e descartado; não é gravado nem vai para log."""
+    if parcial:
+        _limitar(request, usuario, "voz-parcial", settings.voz_parcial_limite_minuto, 60)
+    else:
+        _limitar(request, usuario, "voz", settings.voz_limite_minuto, 60)
+    if (audio.content_type or "").split(";")[0].strip().lower() not in _TIPOS_WAV:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Envie o áudio em WAV.")
+    dados = audio.file.read(voz.MAX_BYTES + 1)
+    if len(dados) > voz.MAX_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"Cada trecho pode ter no máximo {voz.MAX_SEGUNDOS} segundos.")
+    try:
+        amostras = voz.ler_wav(dados)
+    except voz.AudioInvalidoError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+    if not voz.tem_voz(amostras):
+        return TranscricaoResponse(texto="")
+    try:
+        return TranscricaoResponse(texto=transcritor.transcrever(amostras, contexto, rapido=parcial))
+    except voz.TranscricaoIndisponivelError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+
+
+@router.get("/controle",response_model=ControleIAResponse, summary="Arquivos de controle da IA (admin)")
 def controle(_admin: Usuario = Depends(require_admin)) -> ControleIAResponse:
     """Inventario da pasta de controle: nome, tamanho e versao de cada perfil e tarefa."""
     provedor = obter_provedor(settings.ia_provedor)

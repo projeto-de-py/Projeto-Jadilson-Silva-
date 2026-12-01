@@ -245,7 +245,7 @@ export async function conversarComIA({ mensagens, processo, textoDocumento, area
     csrf,
     signal: sinal,
     body: {
-      mensagens: mensagens.slice(-20).map((m) => ({ papel: m.papel, conteudo: m.conteudo.slice(0, 4000) })),
+      mensagens: mensagens.slice(-12).map((m) => ({ papel: m.papel, conteudo: m.conteudo.slice(0, 4000) })),
       area: area || null,
       tipo_peca: tipoPeca || null,
       texto_documento: (textoDocumento || "").slice(0, 60000),
@@ -258,6 +258,49 @@ export async function conversarComIA({ mensagens, processo, textoDocumento, area
     avisos: r.avisos || [],
     fonte: r.simulado ? "servidor-simulado" : "servidor",
   };
+}
+
+/** Ditado: manda um trecho WAV para o Whisper do servidor e devolve o texto falado ("" se era silêncio).
+ *  parcial=true pede uma prévia rápida de um trecho que a pessoa ainda está falando. */
+export async function transcreverTrecho({ wav, contexto, csrf, sinal, parcial = false }) {
+  const corpo = new FormData();
+  corpo.append("audio", wav, "trecho.wav");
+  corpo.append("contexto", contexto || "");
+  if (parcial) corpo.append("parcial", "true");
+  let resposta;
+  try {
+    resposta = await fetch("/api/ia/transcrever", {
+      method: "POST",
+      credentials: "same-origin",
+      signal: sinal,
+      headers: csrf ? { "X-CSRF-Token": csrf } : {},
+      body: corpo,
+    });
+  } catch (falha) {
+    if (falha?.name === "AbortError") throw falha;
+    const erro = new Error("Não foi possível conectar ao servidor para transcrever o áudio.");
+    erro.status = 0;
+    throw erro;
+  }
+  if (!resposta.ok) {
+    let detalhe = "";
+    try {
+      const dados = await resposta.json();
+      if (typeof dados?.detail === "string") detalhe = dados.detail;
+    } catch {
+      /* corpo sem JSON */
+    }
+    const padrao = {
+      401: "Sua sessão expirou. Entre novamente.",
+      429: "Muitos trechos de ditado em pouco tempo. Aguarde um pouco e tente de novo.",
+      503: "A transcrição de voz não está disponível no servidor.",
+    };
+    const erro = new Error(detalhe || padrao[resposta.status] || "Não foi possível transcrever o áudio.");
+    erro.status = resposta.status;
+    throw erro;
+  }
+  const dados = await resposta.json();
+  return typeof dados?.texto === "string" ? dados.texto : "";
 }
 
 /** Continuação curta para o texto fantasma (servidor; plano B local se ele cair). */

@@ -408,7 +408,7 @@ function Editor({ doc, atualizar }) {
           className="gap-2"
           onClick={() => setChatAberto((v) => !v)}
         >
-          <LogoIA tamanho={20} />
+          <LogoIA tamanho={20} cor={chatAberto ? "var(--color-primary-foreground)" : undefined} />
           Perguntar à IA
           {sugestoes.length > 0 && <span className="bg-primary text-primary-foreground text-11 flex size-5 items-center justify-center rounded-full tabular-nums">{sugestoes.length}</span>}
         </Button>
@@ -713,7 +713,7 @@ function Editor({ doc, atualizar }) {
         .folha-a4 .sug-diff-inline { display: inline; }
         .folha-a4 .sug-diff-novo { background: #dcfce7; color: #14532d; border: 1px solid #86efac; border-radius: 4px; padding: 1px 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
         .folha-a4 .sug-diff-widget-bloco { display: block; margin: 6px 0 12px; text-indent: 0; text-align: left; }
-        .folha-a4 .sug-diff-bloco { background: #f0fdf4; border: 1px solid #86efac; border-left: 3px solid #16a34a; border-radius: 10px; padding: 8px 12px; }
+        .folha-a4 .sug-diff-bloco { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 8px 12px; }
         .folha-a4 .sug-diff-bloco-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 11px; color: #166534; }
         .folha-a4 .sug-diff-legenda { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .folha-a4 .sug-diff-novo-bloco { display: block; background: #dcfce7; border: 0; padding: 6px 8px; border-radius: 6px; }
@@ -727,11 +727,6 @@ function Editor({ doc, atualizar }) {
         .folha-a4 .sug-diff-aprovar:hover { background: #15803d; }
         .folha-a4 .sug-diff-recusar { background: #fee2e2; color: #dc2626; }
         .folha-a4 .sug-diff-recusar:hover { background: #dc2626; color: #fff; }
-        .chat-ia-astryx { --color-border-primary: rgba(255, 255, 255, 0.14); --color-border-secondary: rgba(255, 255, 255, 0.1); --color-border-focus: rgba(255, 255, 255, 0.24); --color-focus-ring: rgba(255, 255, 255, 0.22); --color-surface-primary: var(--color-surface); --color-surface-secondary: var(--color-surface-muted); }
-        .chat-ia-astryx * { box-sizing: border-box; }
-        .chat-ia-astryx [role="log"] { overflow-x: hidden; }
-        .chat-ia-astryx textarea { font-size: 13px; line-height: 1.45; outline: none !important; box-shadow: none !important; }
-        .chat-ia-astryx :focus-visible { outline-width: 1px; outline-offset: 0px; }
       `}</style>
     </div>
   );

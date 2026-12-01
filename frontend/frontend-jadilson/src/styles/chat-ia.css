@@ -1,0 +1,30 @@
+/* Chat do Assistente Jurídico (componentes da Astryx): as cores da Astryx apontam para os tokens do
+   app, então o chat acompanha o tema claro e escuro. */
+.chat-ia-astryx {
+  --color-border-primary: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  --color-border-secondary: color-mix(in srgb, var(--color-ink) 10%, transparent);
+  --color-border-focus: color-mix(in srgb, var(--color-ink) 28%, transparent);
+  --color-focus-ring: color-mix(in srgb, var(--color-ink) 24%, transparent);
+  --color-surface-primary: var(--color-surface);
+  --color-surface-secondary: var(--color-surface-muted);
+}
+
+.chat-ia-astryx * {
+  box-sizing: border-box;
+}
+
+.chat-ia-astryx [role="log"] {
+  overflow-x: hidden;
+}
+
+.chat-ia-astryx textarea {
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.chat-ia-astryx :focus-visible {
+  outline-width: 1px;
+  outline-offset: 0;
+}

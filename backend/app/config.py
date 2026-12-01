@@ -84,7 +84,18 @@ class Settings(BaseSettings):
     openrouter_site_url: str = "http://localhost:5173"
     openrouter_app_nome: str = "Jadilson Silva Adv."
     ia_timeout_segundos: int = 60
-    ia_max_tokens: int = 2048
+    # Saida do modelo. Reescrever um trecho grande (ex.: qualificacao inteira em HTML) passava de
+    # 2048 e o JSON chegava cortado.
+    ia_max_tokens: int = 4096
+
+    # Ditado por voz (app/ia/voz.py): Whisper rodando no proprio servidor, o audio nao sai daqui.
+    # Modelos: tiny, base, small (padrao, bom em portugues), medium (melhor e mais lento).
+    whisper_modelo: str = "small"
+    whisper_dispositivo: str = "cpu"  # "cuda" se o servidor tiver GPU NVIDIA
+    whisper_computacao: str = "int8"  # int8 na CPU; float16 na GPU
+    whisper_pre_carregar: bool = True  # carrega o modelo ao ligar o servidor (nao nos testes)
+    voz_limite_minuto: int = 60  # trechos de audio por usuario/minuto
+    voz_parcial_limite_minuto: int = 120  # previas enquanto a pessoa fala (~1 por segundo)
 
     # ZapSign (assinatura eletronica). Segredos nunca vao para log nem resposta.
     assinatura_provedor: str = "autentique"

@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api } from './lib/api';
 import { MotionConfig } from "motion/react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DashboardLayout } from "./app/layouts/DashboardLayout";
 import { ToastProvider } from "./components/ui";
 import { AuthPage } from "./pages/Login/AuthPage";
-import { DesignSystemPage } from "./pages/DesignSystem/DesignSystemPage";
-import { Home } from "./pages/DashBoard/Home/Home";
-import { Processos } from "./pages/DashBoard/Processos/Processos";
-import { Prazos } from "./pages/DashBoard/Prazos/Prazos";
-import { Documentos } from "./pages/DashBoard/Documentos/Documentos";
-import { EditorDocumento } from "./pages/DashBoard/Documentos/EditorDocumento";
-import { Financeiro } from "./pages/DashBoard/Financeiro/Financeiro";
-import { Agenda } from "./pages/DashBoard/Agenda/Agenda";
-import { Clientes } from "./pages/DashBoard/Clientes/Clientes";
-import { Configuracoes } from "./pages/DashBoard/Configuracoes/Configurations";
+
+const carregarPagina = (importador, nomeExportacao) =>
+  lazy(() => importador().then((modulo) => ({ default: modulo[nomeExportacao] })));
+
+const DesignSystemPage = carregarPagina(() => import("./pages/DesignSystem/DesignSystemPage"), "DesignSystemPage");
+const Home = carregarPagina(() => import("./pages/DashBoard/Home/Home"), "Home");
+const Processos = carregarPagina(() => import("./pages/DashBoard/Processos/Processos"), "Processos");
+const Prazos = carregarPagina(() => import("./pages/DashBoard/Prazos/Prazos"), "Prazos");
+const Documentos = carregarPagina(() => import("./pages/DashBoard/Documentos/Documentos"), "Documentos");
+const EditorDocumento = carregarPagina(() => import("./pages/DashBoard/Documentos/EditorDocumento"), "EditorDocumento");
+const Financeiro = carregarPagina(() => import("./pages/DashBoard/Financeiro/Financeiro"), "Financeiro");
+const Agenda = carregarPagina(() => import("./pages/DashBoard/Agenda/Agenda"), "Agenda");
+const Clientes = carregarPagina(() => import("./pages/DashBoard/Clientes/Clientes"), "Clientes");
+const Configuracoes = carregarPagina(() => import("./pages/DashBoard/Configuracoes/Configurations"), "Configuracoes");
 
 function App() {
   const [session, setSession] = useState(null);
@@ -93,25 +97,27 @@ function App() {
     <MotionConfig reducedMotion="user">
       <ToastProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={session ? <Navigate to="/home" replace /> : <AuthPage onLogin={login} loading={loading} checking={checking} error={error} />} />
-            <Route path="/login" element={<Navigate to="/" replace />} />
-            <Route path="/design-system" element={checking ? <AuthPage checking /> : session ? <DesignSystemPage /> : <Navigate to="/" replace />} />
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={session ? <Navigate to="/home" replace /> : <AuthPage onLogin={login} loading={loading} checking={checking} error={error} />} />
+              <Route path="/login" element={<Navigate to="/" replace />} />
+              <Route path="/design-system" element={checking ? <AuthPage checking /> : session ? <DesignSystemPage /> : <Navigate to="/" replace />} />
 
-            <Route element={checking ? <AuthPage checking /> : session ? <DashboardLayout user={session.usuario} csrf={session.csrf_token} onLogout={logout} loading={loading} error={error} /> : <Navigate to="/" replace />}>
-              <Route path="/home" element={<Home />} />
-              <Route path="/processos" element={<Processos />} />
-              <Route path="/prazos" element={<Prazos />} />
-              <Route path="/agenda" element={<Agenda />} />
-              <Route path="/documentos" element={<Documentos />} />
-              <Route path="/documentos/:id" element={<EditorDocumento />} />
-              <Route path="/financeiro" element={<Financeiro />} />
-              <Route path="/clientes" element={<Clientes />} />
-              <Route path="/configuracoes" element={<Configuracoes />} />
-            </Route>
+              <Route element={checking ? <AuthPage checking /> : session ? <DashboardLayout user={session.usuario} csrf={session.csrf_token} onLogout={logout} loading={loading} error={error} /> : <Navigate to="/" replace />}>
+                <Route path="/home" element={<Home />} />
+                <Route path="/processos" element={<Processos />} />
+                <Route path="/prazos" element={<Prazos />} />
+                <Route path="/agenda" element={<Agenda />} />
+                <Route path="/documentos" element={<Documentos />} />
+                <Route path="/documentos/:id" element={<EditorDocumento />} />
+                <Route path="/financeiro" element={<Financeiro />} />
+                <Route path="/clientes" element={<Clientes />} />
+                <Route path="/configuracoes" element={<Configuracoes />} />
+              </Route>
 
-            <Route path="*" element={<Navigate to={session ? "/home" : "/"} replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to={session ? "/home" : "/"} replace />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </ToastProvider>
     </MotionConfig>
