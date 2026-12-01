@@ -1,18 +1,33 @@
 import { IconCheckmark, IconXmark } from "symbols-react";
-import { sanitizarHtml } from "@/lib/ia";
+import { conteudoParaDiff } from "@/lib/ia";
 
-/**
- * Se o HTML sanitizado for apenas um único `<p>...</p>` sem outros blocos dentro,
- * devolve o conteúdo interno para substituições inline dentro de um parágrafo.
- */
-export function conteudoParaDiff(html, inline) {
-  const limpo = sanitizarHtml(html || "").trim();
-  if (!inline) return limpo;
-  const match = limpo.match(/^<p>([\s\S]*?)<\/p>$/i);
-  if (match && !/<(?:p|h[1-6]|ul|ol|li|blockquote)\b/i.test(match[1])) {
-    return match[1];
-  }
-  return limpo;
+const naoTirarOFoco = (evento) => evento.preventDefault();
+
+function BotoesDeDecisao({ sugestao, aoAprovar, aoRecusar, tamanhoDoIcone }) {
+  return (
+    <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
+      <button
+        type="button"
+        className="sug-diff-btn sug-diff-aprovar"
+        title="Aprovar substituição"
+        aria-label="Aprovar substituição"
+        onMouseDown={naoTirarOFoco}
+        onClick={() => aoAprovar(sugestao)}
+      >
+        <IconCheckmark className={tamanhoDoIcone} fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        className="sug-diff-btn sug-diff-recusar"
+        title="Recusar alteração"
+        aria-label="Recusar alteração"
+        onMouseDown={naoTirarOFoco}
+        onClick={() => aoRecusar(sugestao)}
+      >
+        <IconXmark className={tamanhoDoIcone} fill="currentColor" />
+      </button>
+    </span>
+  );
 }
 
 /**
@@ -28,28 +43,7 @@ export function DiffSugestao({ sugestao, inline, aoAprovar, aoRecusar }) {
     return (
       <span className="sug-diff-inline" title={dica}>
         <span className="sug-diff-novo" dangerouslySetInnerHTML={{ __html: htmlNovo }} />
-        <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-aprovar"
-            title="Aprovar substituição"
-            aria-label="Aprovar substituição"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoAprovar(sugestao)}
-          >
-            <IconCheckmark className="size-3" fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-recusar"
-            title="Recusar alteração"
-            aria-label="Recusar alteração"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoRecusar(sugestao)}
-          >
-            <IconXmark className="size-3" fill="currentColor" />
-          </button>
-        </span>
+        <BotoesDeDecisao sugestao={sugestao} aoAprovar={aoAprovar} aoRecusar={aoRecusar} tamanhoDoIcone="size-3" />
       </span>
     );
   }
@@ -61,33 +55,10 @@ export function DiffSugestao({ sugestao, inline, aoAprovar, aoRecusar }) {
           {sugestao.titulo || "Sugestão da IA"}
           {sugestao.motivo ? ` — ${sugestao.motivo}` : ""}
         </span>
-        <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-aprovar"
-            title="Aprovar substituição"
-            aria-label="Aprovar substituição"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoAprovar(sugestao)}
-          >
-            <IconCheckmark className="size-3.5" fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-recusar"
-            title="Recusar alteração"
-            aria-label="Recusar alteração"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoRecusar(sugestao)}
-          >
-            <IconXmark className="size-3.5" fill="currentColor" />
-          </button>
-        </span>
+        <BotoesDeDecisao sugestao={sugestao} aoAprovar={aoAprovar} aoRecusar={aoRecusar} tamanhoDoIcone="size-3.5" />
       </div>
       <div className="sug-diff-novo sug-diff-novo-bloco" dangerouslySetInnerHTML={{ __html: htmlNovo }} />
-      {sugestao.verificar_fonte && (
-        <p className="sug-diff-fonte">Cita súmula, tema ou julgado: confira a fonte oficial antes de usar.</p>
-      )}
+      {sugestao.verificar_fonte && <p className="sug-diff-fonte">Cita súmula, tema ou julgado: confira a fonte oficial antes de usar.</p>}
     </div>
   );
 }

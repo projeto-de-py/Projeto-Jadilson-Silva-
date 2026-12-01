@@ -151,11 +151,7 @@ export function gerarSugestoes({ pedido, acao, processo: processoBruto, textoDoc
   return lista.map((s, i) => ({ ...s, id: `${Date.now()}-${i}` }));
 }
 
-/* ------------------------------------------------------------------ *
- * Autocompletar (texto fantasma). SIMULADO por regras sobre o final do *
- * texto; o backend de IA vai devolver a continuação no mesmo formato.   *
- * ------------------------------------------------------------------ */
-
+// Autocompletar local (plano B do texto fantasma): regras sobre o final do texto.
 const REGRAS_COMPLETAR = [
   [/(,\s*)?requer:?$/, " a procedência total dos pedidos, com a condenação da parte ré ao pagamento das custas e dos honorários advocatícios."],
   [/nestes termos,?$/, " pede deferimento."],
@@ -179,10 +175,6 @@ async function completarLocal({ textoAntes }) {
   }
   return null;
 }
-
-/* ------------------------------------------------------------------ *
- * Chamadas ao servidor, com o modo local como plano B.                *
- * ------------------------------------------------------------------ */
 
 // Erros que o advogado precisa ver. O servidor respondeu e explicou (ex.: 503 = IA sem resposta,
 // 429 = limite): esconder isso atrás do modo local daria uma resposta que não é a do pedido.
@@ -335,4 +327,16 @@ export function sanitizarHtml(html) {
   };
   limpar(doc.body);
   return doc.body.innerHTML;
+}
+
+/**
+ * HTML sanitizado da sugestão para mostrar no diff. Se for um único `<p>...</p>` sem outros
+ * blocos dentro, devolve o conteúdo interno, para a troca caber dentro do parágrafo (inline).
+ */
+export function conteudoParaDiff(html, inline) {
+  const limpo = sanitizarHtml(html || "").trim();
+  if (!inline) return limpo;
+  const paragrafoUnico = limpo.match(/^<p>([\s\S]*?)<\/p>$/i);
+  if (paragrafoUnico && !/<(?:p|h[1-6]|ul|ol|li|blockquote)\b/i.test(paragrafoUnico[1])) return paragrafoUnico[1];
+  return limpo;
 }

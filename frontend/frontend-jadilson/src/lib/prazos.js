@@ -65,3 +65,18 @@ export function classificar(dias) {
   const grupo = dias < 0 ? "vencidos" : dias === 0 ? "hoje" : "proximos";
   return { ...situacao, grupo, detalhe: textoDias(dias) };
 }
+
+export function prepararPrazos(prazos, { busca, area }) {
+  const termo = busca.toLowerCase();
+  return prazos
+    .map((prazo) => ({ ...prazo, ...classificar(prazo.diasRestantes) }))
+    .filter((prazo) => {
+      const bateBusca = [prazo.titulo, prazo.cliente, prazo.processo].some((campo) =>
+        campo.toLowerCase().includes(termo),
+      );
+      return bateBusca && (area === "TODAS" || prazo.area === area);
+    })
+    .sort((a, b) => a.diasRestantes - b.diasRestantes);
+}
+
+export const percentualCumprido = (cumpridos, total) => (total > 0 ? Math.round((cumpridos / total) * 100) : 0);

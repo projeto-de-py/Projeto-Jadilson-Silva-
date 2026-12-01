@@ -60,7 +60,6 @@ ${h("CLÁUSULA 4ª – DO FORO")}
 <p style="text-align:center;text-indent:0"><br>_______________________________<br>{{cliente}}<br><br>_______________________________<br>[NOME DO ADVOGADO]</p>`,
   },
 
-  // ---------- Trabalhista ----------
   {
     id: "reclamacao-trabalhista",
     area: "trabalhista",
@@ -124,7 +123,6 @@ ${h("IV – DO PEDIDO")}
 ${fecho}`,
   },
 
-  // ---------- Bancário ----------
   {
     id: "revisional-contrato",
     area: "bancario",
@@ -181,7 +179,6 @@ ${h("III – DOS PEDIDOS")}
 ${fecho}`,
   },
 
-  // ---------- Previdenciário ----------
   {
     id: "aposentadoria",
     area: "previdenciario",

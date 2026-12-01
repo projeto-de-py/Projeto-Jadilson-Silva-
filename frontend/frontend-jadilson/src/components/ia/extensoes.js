@@ -243,12 +243,8 @@ function _montarResultadoIntervalo(doc, from, to) {
   return { from, to, inline: mesmoBloco && !cobreBlocoTodo };
 }
 
-/* ------------------------------------------------------------------ *
- * 2) Texto fantasma (como o Copilot): sugestão em cinza após o        *
- *    cursor. Tab aceita, Esc descarta, Ctrl+→ aceita uma palavra.     *
- *    Qualquer edição ou movimento do cursor descarta a sugestão.      *
- * ------------------------------------------------------------------ */
-
+// Texto fantasma (como o Copilot): sugestão em cinza após o cursor. Tab aceita, Esc descarta,
+// Ctrl+→ aceita uma palavra; qualquer edição ou movimento do cursor descarta a sugestão.
 export const chaveFantasma = new PluginKey("textoFantasma");
 
 export const TextoFantasma = Extension.create({
