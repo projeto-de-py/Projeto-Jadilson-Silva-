@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { motion } from "motion/react";
 import {
   IconFolderBadgePlus,
@@ -12,6 +12,7 @@ import {
   IconPerson,
   IconPerson2,
   IconScalemass,
+  IconTrash,
 } from "symbols-react";
 import { Card, Button, Badge, Input, Select, Drawer, HairlineEmptyState } from "@/components/ui";
 import { ModalCadastrarProcesso } from "@/components/modais/ModalCadastrarProcesso";
@@ -21,6 +22,8 @@ import { useDocumentos } from "@/lib/documentos";
 import { exportarProcessoPdf } from "@/lib/exportarPdf";
 import { PainelDataJud } from "@/components/consultas/PainelDataJud";
 import { PainelAndamentos } from "@/components/andamentos/PainelAndamentos";
+import { ModalArquivarProcesso } from "@/components/processos/ModalArquivarProcesso";
+import { useArquivarProcesso } from "@/hooks/useArquivarProcesso";
 import { useArea } from "@/context/area-context";
 import { ETAPA_PARA_STATUS_API, mapearCasoApi } from "@/data/escritorio";
 import { useConsultaPaginada } from "@/data/consulta";
@@ -42,8 +45,10 @@ export function Processos() {
   const [casoAcesso, setCasoAcesso] = useState(null);
   const navegar = useNavigate();
   const { docs, criar } = useDocumentos();
-  const [processoLinha, setProcessoLinha] = useState(null);
-  const [busca, setBusca] = useState("");
+  const [linhaAberta, setLinhaAberta] = useState(null);
+  // Busca e processo aberto vivem na URL (?busca=...&id=...) para o link ser compartilhavel.
+  const [parametros, setParametros] = useSearchParams();
+  const [busca, setBusca] = useState(() => parametros.get("busca") || "");
   const [filtroStatus, setFiltroStatus] = useState("TODOS");
   const [visao, setVisao] = useState("lista");
 
@@ -60,6 +65,46 @@ export function Processos() {
   );
   const processosFiltrados = processos;
   const { carregando, erro } = consulta;
+
+  function mudarBusca(valor) {
+    setBusca(valor);
+    const proximos = new URLSearchParams(parametros);
+    if (valor.trim()) proximos.set("busca", valor);
+    else proximos.delete("busca");
+    setParametros(proximos, { replace: true });
+  }
+
+  function abrirLinha(proc) {
+    setLinhaAberta(proc);
+    const proximos = new URLSearchParams(parametros);
+    proximos.set("id", String(proc.id));
+    setParametros(proximos, { replace: true });
+  }
+
+  function fecharLinha() {
+    setLinhaAberta(null);
+    if (!parametros.has("id")) return;
+    const restantes = new URLSearchParams(parametros);
+    restantes.delete("id");
+    setParametros(restantes, { replace: true });
+  }
+
+  // Deep-link: /processos?id=... abre o painel do processo. Derivado da URL
+  // (sem efeito): enquanto a lista carrega, `processos` ainda nao o contem.
+  const idNaUrl = parametros.get("id");
+  const processoLinha = useMemo(() => {
+    if (linhaAberta) return linhaAberta;
+    if (!idNaUrl) return null;
+    return processos.find((proc) => String(proc.id) === idNaUrl) ?? null;
+  }, [linhaAberta, idNaUrl, processos]);
+
+  // A listagem vem paginada do servidor; apos arquivar basta recarregar.
+  const arquivamento = useArquivarProcesso({
+    setProcessos: () => consulta.recarregar(),
+    aoArquivar: (proc) => {
+      if (processoLinha?.id === proc.id) fecharLinha();
+    },
+  });
 
   function editarDocumento(proc) {
     const existente = docs.find((d) => d.processoId === proc.id || d.html.includes(proc.numero));
@@ -88,7 +133,7 @@ export function Processos() {
 
   const acoes = (proc) => (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" className="h-8 gap-2 px-4 text-12" onClick={() => setProcessoLinha(proc)}>
+      <Button variant="secondary" className="h-8 gap-2 px-4 text-12" onClick={() => abrirLinha(proc)}>
         <IconClockBadgeCheckmark className="size-3.5" fill="currentColor" />
         Andamentos
       </Button>
@@ -100,6 +145,16 @@ export function Processos() {
         >
           <IconPerson2 className="size-3.5" fill="currentColor" />
           Acesso ao caso
+        </Button>
+      )}
+      {user?.administrador && (
+        <Button
+          variant="ghost"
+          className="h-8 gap-2 px-4 text-12 text-status-vencido-ink hover:text-status-vencido-ink"
+          onClick={() => arquivamento.pedirArquivamento(proc)}
+        >
+          <IconTrash className="size-3.5" fill="currentColor" />
+          Arquivar
         </Button>
       )}
       <Button variant="ghost" className="h-8 gap-2 px-4 text-12" onClick={() => exportarProcessoPdf(proc)}>
@@ -139,7 +194,7 @@ export function Processos() {
             placeholder="Buscar por número CNJ, cliente, tipo de ação ou vara..."
             className="ps-9"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => mudarBusca(e.target.value)}
           />
         </div>
         {visao === "lista" && (
@@ -264,7 +319,7 @@ export function Processos() {
                         layout
                         type="button"
                         whileHover={{ y: -2 }}
-                        onClick={() => setProcessoLinha(proc)}
+                        onClick={() => abrirLinha(proc)}
                         className="bg-surface border-border hover:border-primary/50 block w-full rounded-input border p-4 text-left transition-colors"
                       >
                         <p className="text-12 text-ink-muted tabular-nums">{proc.numero}</p>
@@ -286,7 +341,7 @@ export function Processos() {
 
       <Drawer
         open={!!processoLinha}
-        onOpenChange={(v) => !v && setProcessoLinha(null)}
+        onOpenChange={(v) => !v && fecharLinha()}
         titulo="Andamentos"
         descricao={processoLinha ? `${processoLinha.numero} · ${processoLinha.cliente}` : undefined}
         footer={processoLinha && acoes(processoLinha)}
@@ -307,6 +362,13 @@ export function Processos() {
         onOpenChange={(aberto) => !aberto && setCasoAcesso(null)}
         casoId={casoAcesso?.id}
         casoTitulo={casoAcesso ? `${casoAcesso.numero} · ${casoAcesso.cliente}` : undefined}
+      />
+
+      <ModalArquivarProcesso
+        processo={arquivamento.processoParaArquivar}
+        arquivando={arquivamento.arquivando}
+        aoConfirmar={arquivamento.confirmar}
+        aoCancelar={arquivamento.cancelar}
       />
     </div>
   );

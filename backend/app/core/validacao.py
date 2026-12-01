@@ -24,14 +24,10 @@ class TelefoneInvalidoError(ValueError):
     """Telefone fora do formato aceito (DDD + numero)."""
 
 
-# --------------------------------------------------------------- digitos
-
 def digitos(valor: str | None) -> str:
     """Remove tudo o que nao for digito."""
     return _NAO_DIGITOS.sub("", valor or "")
 
-
-# ------------------------------------------------------------ CPF / CNPJ
 
 def _digito_verificador(base: list[int], pesos: list[int] | range) -> int:
     soma = sum(n * peso for n, peso in zip(base, pesos))
@@ -94,8 +90,6 @@ def formatar_documento(valor: str | None) -> str | None:
         return f"{valor[:2]}.{valor[2:5]}.{valor[5:8]}/{valor[8:12]}-{valor[12:]}"
     return valor
 
-
-# --------------------------------------------------------------- telefone
 
 # Formatacoes aceitas na entrada: (11) 99999-9999, +55 11 ..., etc.
 # Letras e outros simbolos continuam sendo rejeitados.

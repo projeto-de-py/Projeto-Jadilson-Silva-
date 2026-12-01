@@ -1,11 +1,10 @@
-"""Assinatura eletronica (Autentique / ZapSign). Somente o advogado principal envia e consulta."""
+"""Assinatura eletronica (Autentique). Somente o advogado principal envia e consulta."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status as http_status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin
 from app.api.erros_integracao import http_de_integracao
-from app.config import get_settings
 from app.database import get_db
 from app.integrations.erros import IntegracaoErro
 from app.models.usuario import Usuario
@@ -20,20 +19,8 @@ from app.services.assinatura_service import (
     RegistroNaoEncontradoError,
 )
 from app.services.autentique import AutentiqueService
-from app.services.zapsign import ZapSignService
 
 router = APIRouter()
-
-
-def _obter_cliente_assinatura():
-    s = get_settings()
-    if s.autentique_api_token:
-        return AutentiqueService.do_ambiente()
-    if s.zapsign_api_token:
-        return ZapSignService.do_ambiente()
-    if s.assinatura_provedor.strip().lower() == "zapsign":
-        return ZapSignService.do_ambiente()
-    return AutentiqueService.do_ambiente()
 
 
 def get_assinatura_service(db: Session = Depends(get_db)) -> AssinaturaService:
@@ -42,7 +29,7 @@ def get_assinatura_service(db: Session = Depends(get_db)) -> AssinaturaService:
         clientes=ClienteRepository(db),
         casos=CasoRepository(db),
         eventos=EventoWebhookRepository(db),
-        zapsign=_obter_cliente_assinatura(),
+        provedor=AutentiqueService.do_ambiente(),
     )
 
 
@@ -86,6 +73,27 @@ def listar_assinaturas(
     return servico.assinaturas.listar(
         cliente_id=cliente_id, status=status, limite=limite
     )
+
+
+@router.delete(
+    "/{assinatura_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    summary="Excluir documento no provedor e no app (Admin; nao vale para documento ja assinado)",
+)
+def excluir_assinatura(
+    assinatura_id: int,
+    _admin: Usuario = Depends(require_admin),
+    servico: AssinaturaService = Depends(get_assinatura_service),
+):
+    try:
+        servico.excluir(assinatura_id)
+    except RegistroNaoEncontradoError as exc:
+        raise HTTPException(http_status.HTTP_404_NOT_FOUND, str(exc))
+    except AssinaturaDadosInvalidosError as exc:
+        raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+    except IntegracaoErro as exc:
+        raise http_de_integracao(exc)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

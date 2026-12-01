@@ -11,8 +11,6 @@ from app.config import get_settings
 settings = get_settings()
 
 
-# ---------------------------------------------------------------- senhas
-
 def hash_senha(senha: str) -> str:
     """Gera o hash bcrypt da senha (nunca armazenar a senha pura - RNF01)."""
     raw = senha.encode("utf-8")
@@ -28,8 +26,6 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
     except (ValueError, TypeError):
         return False
 
-
-# ------------------------------------------------------------------ JWT
 
 def criar_token(subject: str, perfil: str, csrf: str) -> str:
     """Gera o access token (JWT) com sub, perfil, csrf, jti, iat e exp.

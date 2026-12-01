@@ -42,7 +42,6 @@ router = APIRouter()
 settings = get_settings()
 
 
-# ----------------------------------------------------------------- clientes
 # Um cliente por processo (e nao por requisicao): assim o cache de cada API e compartilhado.
 
 @lru_cache
@@ -61,7 +60,6 @@ def _datajud() -> DataJudClient:
     return DataJudClient(chave, settings.datajud_api_url, timeout=settings.integracao_timeout_segundos)
 
 
-# ------------------------------------------------------- dependencias (injecao)
 # Os testes trocam estas funcoes via `app.dependency_overrides`.
 
 def get_calendario_service() -> CalendarioService:
@@ -93,8 +91,6 @@ def _com_erros_traduzidos(chamada):
     except IntegracaoErro as exc:
         raise http_de_integracao(exc)
 
-
-# ----------------------------------------------------------------- endpoints
 
 @router.get("/feriados/{ano}", response_model=list[FeriadoOut], summary="Feriados nacionais (BrasilAPI)")
 def feriados(

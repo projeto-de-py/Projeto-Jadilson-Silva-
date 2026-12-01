@@ -4,6 +4,9 @@ import { useToast } from "@/components/ui";
 import { tocarSomNotificacao } from "@/lib/somNotificacao";
 
 const STORAGE_ALERTADOS_KEY = "notificacoes_alertadas_ids";
+const MAX_IDS_GUARDADOS = 200;
+const MAX_TOASTS_POR_LOTE = 4;
+const INTERVALO_ATUALIZACAO_MS = 15_000;
 
 function carregarIdsAlertados() {
   try {
@@ -16,14 +19,16 @@ function carregarIdsAlertados() {
   }
 }
 
-function salvarIdsAlertados(setIds) {
+function salvarIdsAlertados(ids) {
   try {
-    const lista = Array.from(setIds).slice(-200);
-    localStorage.setItem(STORAGE_ALERTADOS_KEY, JSON.stringify(lista));
+    const recentes = Array.from(ids).slice(-MAX_IDS_GUARDADOS);
+    localStorage.setItem(STORAGE_ALERTADOS_KEY, JSON.stringify(recentes));
   } catch {
-    // ignora falhas de storage
+    // storage cheio ou bloqueado: o alerta só pode repetir numa próxima visita
   }
 }
+
+const tipoDoToast = (severidade) => (severidade === "critica" ? "erro" : "info");
 
 export function useNotificacoes(csrf) {
   const { toast } = useToast();
@@ -35,48 +40,32 @@ export function useNotificacoes(csrf) {
   const [carregando, setCarregando] = useState(true);
   const alertadosRef = useRef(carregarIdsAlertados());
 
+  const alertarNovas = useCallback(
+    (lista) => {
+      const novas = lista.filter((item) => !item.lida_em && !alertadosRef.current.has(item.id));
+      if (novas.length === 0) return;
+
+      for (const item of novas.slice(0, MAX_TOASTS_POR_LOTE)) {
+        toast({ tipo: tipoDoToast(item.severidade), titulo: item.titulo, descricao: item.mensagem, som: false });
+      }
+      tocarSomNotificacao();
+
+      for (const item of novas) alertadosRef.current.add(item.id);
+      salvarIdsAlertados(alertadosRef.current);
+    },
+    [toast],
+  );
+
   const atualizar = useCallback(async () => {
     try {
       const [pagina, contagem] = await Promise.all([
         apiJson("notificacoes?pagina=1&limite=50"),
         apiJson("notificacoes/nao-lidas/contagem"),
       ]);
+      const lista = Array.isArray(pagina?.itens) ? pagina.itens : [];
 
-      const listaItens = Array.isArray(pagina?.itens) ? pagina.itens : [];
-
-      // Notificações não lidas que ainda não receberam alerta em toast nesta máquina
-      const novasParaAlertar = listaItens.filter(
-        (item) => !item.lida_em && !alertadosRef.current.has(item.id)
-      );
-
-      if (novasParaAlertar.length > 0) {
-        // Dispara os toasts para as novas notificações (até 4 por lote para não poluir a viewport)
-        const paraExibir = novasParaAlertar.slice(0, 4);
-        for (const item of paraExibir) {
-          toast({
-            tipo:
-              item.severidade === "critica"
-                ? "erro"
-                : item.severidade === "atencao"
-                  ? "info"
-                  : "info",
-            titulo: item.titulo,
-            descricao: item.mensagem,
-            som: false,
-          });
-        }
-
-        // Toca o som de notificação EXATAMENTE 1 VEZ para o lote
-        tocarSomNotificacao();
-
-        // Registra todos os novos IDs como alertados
-        for (const item of novasParaAlertar) {
-          alertadosRef.current.add(item.id);
-        }
-        salvarIdsAlertados(alertadosRef.current);
-      }
-
-      setItens(listaItens);
+      alertarNovas(lista);
+      setItens(lista);
       setNaoLidas(contagem?.nao_lidas ?? 0);
       setErro("");
     } catch (falha) {
@@ -84,11 +73,11 @@ export function useNotificacoes(csrf) {
     } finally {
       setCarregando(false);
     }
-  }, [toast]);
+  }, [alertarNovas]);
 
   useEffect(() => {
     const inicial = window.setTimeout(() => atualizar(), 0);
-    const intervalo = window.setInterval(atualizar, 15_000);
+    const intervalo = window.setInterval(atualizar, INTERVALO_ATUALIZACAO_MS);
     window.addEventListener("notificacoes:atualizar", atualizar);
     return () => {
       window.clearTimeout(inicial);

@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from app.config import get_settings
+from app.integrations.erros import IntegracaoNaoEncontradaError
 from app.models.caso import Caso
 from app.models.cobranca import (
     ST_CANCELADA,
@@ -70,7 +71,6 @@ class FinanceiroService:
         self.eventos = eventos
         self.asaas = asaas
 
-    # ---------------------------------------------------------------- emitir
 
     def emitir(self, dados: CobrancaCreate, operador: Usuario) -> list[Cobranca]:
         s = get_settings()
@@ -137,7 +137,23 @@ class FinanceiroService:
             ))
         return self.cobrancas.adicionar_varias(linhas)
 
-    # ---------------------------------------------------------------- resumo
+
+    def excluir(self, cobranca_id: int) -> None:
+        """Apaga a cobranca no Asaas e no app. Cobranca ja recebida nao pode ser apagada."""
+        cobranca = self.cobrancas.buscar_por_id(cobranca_id)
+        if cobranca is None:
+            raise RegistroNaoEncontradoError("Cobranca nao encontrada")
+        if cobranca.status == ST_RECEBIDA:
+            raise CobrancaDadosInvalidosError("Uma cobranca ja recebida nao pode ser excluida.")
+
+        # Primeiro no Asaas: se ele recusar, a cobranca continua no app (nada fica pela metade).
+        # Se ja nao existe la (404), segue e limpa so o registro local.
+        try:
+            self.asaas.excluir_cobranca(cobranca.asaas_payment_id)
+        except IntegracaoNaoEncontradaError:
+            pass
+        self.cobrancas.remover(cobranca)
+
 
     def resumo(self, cliente_id: int) -> ResumoFinanceiroOut:
         if self.clientes.buscar_por_id(cliente_id) is None:
@@ -155,7 +171,6 @@ class FinanceiroService:
             em_dia=t.get(ST_VENCIDA, (0, 0))[0] == 0,
         )
 
-    # --------------------------------------------------------------- webhook
 
     def processar_webhook(self, payload: dict) -> str:
         evento = str(payload.get("event") or "")

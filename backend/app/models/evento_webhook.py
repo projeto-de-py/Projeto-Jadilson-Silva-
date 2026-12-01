@@ -14,7 +14,7 @@ class EventoWebhook(Base):
     __table_args__ = (UniqueConstraint("origem", "evento_id", name="uq_evento_webhook"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # zapsign | asaas
+    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # autentique | asaas
     evento_id: Mapped[str] = mapped_column(String(160), nullable=False)
     tipo: Mapped[str] = mapped_column(String(60), nullable=False, default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)

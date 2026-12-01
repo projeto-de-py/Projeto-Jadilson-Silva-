@@ -1,6 +1,7 @@
 """Fabrica da aplicacao FastAPI."""
 
 import secrets
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -42,6 +43,12 @@ async def lifespan(app: FastAPI):
     # Em producao, aborta o startup se a config de seguranca estiver fraca
     # (ex.: JWT_SECRET default, cookie sem Secure). Em dev, so avisa.
     validar_configuracao_seguranca()
+    # Ditado por voz: carrega o Whisper em segundo plano uma vez so, fora de
+    # teste (pytest nao precisa do modelo e o carregamento e pesado).
+    if settings.whisper_pre_carregar and "pytest" not in sys.modules:
+        from app.ia import voz
+
+        voz.pre_carregar_em_segundo_plano()
     # Avisos de prazo/audiência/relatório são gravados pelo servidor mesmo
     # quando ninguém abre o painel; os eventos de negócio complementam a
     # varredura para que o aviso apareça imediatamente após a alteração.

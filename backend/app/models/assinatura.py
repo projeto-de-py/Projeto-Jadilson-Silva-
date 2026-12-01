@@ -1,7 +1,7 @@
-"""Documento enviado para assinatura eletronica (ZapSign).
+"""Documento enviado para assinatura eletronica (Autentique).
 
-Guarda so o necessario para acompanhar o fluxo: token do documento no
-ZapSign, link do signatario, status e hash do PDF enviado. O PDF em si nao
+Guarda so o necessario para acompanhar o fluxo: identificador do documento no
+provedor, link do signatario, status e hash do PDF enviado. O PDF em si nao
 fica no banco.
 """
 
@@ -30,7 +30,7 @@ class Assinatura(Base):
         Integer, ForeignKey("casos.id", ondelete="SET NULL"), nullable=True, index=True
     )
     titulo: Mapped[str] = mapped_column(String(200), nullable=False)
-    zapsign_doc_token: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
+    documento_token: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
     link_assinatura: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default=ST_ENVIADO, index=True)
     signatario_nome: Mapped[str] = mapped_column(String(160), nullable=False)

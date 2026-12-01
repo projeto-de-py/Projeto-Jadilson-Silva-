@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   IconPerson2,
   IconPersonBadgePlus,
@@ -27,21 +28,27 @@ import {
   useToast,
 } from "@/components/ui";
 import { ModalCadastrarCliente } from "@/components/modais/ModalCadastrarCliente";
+import { DrawerDetalheCliente } from "@/components/clientes/DrawerDetalheCliente";
 import { useSessao } from "@/context/sessao";
 import { mapearClienteApi, notificarAtualizacaoDados, useCarteira } from "@/data/escritorio";
 import { useConsultaPaginada } from "@/data/consulta";
+import { acharClientePorNome, processosDoCliente } from "@/lib/clientes";
 import { apiJson } from "@/lib/api";
 
 export function Clientes() {
   const { csrf } = useSessao();
   const { toast } = useToast();
   const { processos } = useCarteira();
+  const navigate = useNavigate();
+  const [parametros, setParametros] = useSearchParams();
   const [modalAberto, setModalAberto] = useState(false);
   const [clienteEmEdicao, setClienteEmEdicao] = useState(null);
   const [paraRemover, setParaRemover] = useState(null);
   const [removendo, setRemovendo] = useState(false);
-  const [busca, setBusca] = useState("");
+  // A busca tambem vive na URL (?busca=...) para o link ser compartilhavel.
+  const [busca, setBusca] = useState(() => parametros.get("busca") || "");
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
+  const [clienteSelecionado, setClienteSelecionado] = useState(null);
 
   // RF09: a busca vem do banco; só PF/PJ (derivado do CPF/CNPJ) continua local.
   const consulta = useConsultaPaginada("clientes", {
@@ -60,6 +67,43 @@ export function Clientes() {
       ),
     [clientes, filtroTipo],
   );
+
+  // Deep-link: /clientes?cliente=nome abre o drawer de detalhe direto.
+  const nomeNaUrl = parametros.get("cliente");
+  const clienteDetalhe = useMemo(
+    () => clienteSelecionado ?? (nomeNaUrl ? acharClientePorNome(clientes, nomeNaUrl) : null),
+    [clienteSelecionado, nomeNaUrl, clientes],
+  );
+  const processosDoDetalhe = useMemo(
+    () => processosDoCliente(clienteDetalhe, processos),
+    [clienteDetalhe, processos],
+  );
+
+  function mudarBusca(valor) {
+    setBusca(valor);
+    const proximos = new URLSearchParams(parametros);
+    if (valor.trim()) proximos.set("busca", valor);
+    else proximos.delete("busca");
+    setParametros(proximos, { replace: true });
+  }
+
+  function fecharDetalhe() {
+    setClienteSelecionado(null);
+    if (!parametros.has("cliente")) return;
+    const restantes = new URLSearchParams(parametros);
+    restantes.delete("cliente");
+    setParametros(restantes, { replace: true });
+  }
+
+  function editarAPartirDoDetalhe(cliente) {
+    fecharDetalhe();
+    handleAbrirEdicao(cliente);
+  }
+
+  function abrirProcesso(processo) {
+    fecharDetalhe();
+    navigate(`/processos?id=${processo.id}`);
+  }
 
   function handleAbrirCriacao() {
     setClienteEmEdicao(null);
@@ -137,7 +181,7 @@ export function Clientes() {
             placeholder="Buscar por nome, CPF/CNPJ, e-mail ou cidade..."
             className="ps-9"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => mudarBusca(e.target.value)}
           />
         </div>
 
@@ -214,6 +258,15 @@ export function Clientes() {
                     </Badge>
                     <button
                       type="button"
+                      onClick={() => setClienteSelecionado(cliente)}
+                      aria-label={`Ver processos de ${cliente.nome}`}
+                      title="Ver processos do cliente"
+                      className="text-ink-muted hover:text-ink hover:bg-surface-muted flex size-8 items-center justify-center rounded-input transition-colors"
+                    >
+                      <IconFolder className="size-4" fill="currentColor" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleAbrirEdicao(cliente)}
                       aria-label={`Editar cliente ${cliente.nome}`}
                       title="Editar cliente"
@@ -271,6 +324,15 @@ export function Clientes() {
           ))}
         </div>
       )}
+
+      {/* Drawer de detalhe do cliente (processos vinculados) */}
+      <DrawerDetalheCliente
+        cliente={clienteDetalhe}
+        processos={processosDoDetalhe}
+        aoFechar={fecharDetalhe}
+        aoEditar={editarAPartirDoDetalhe}
+        aoAbrirProcesso={abrirProcesso}
+      />
 
       {/* Modal Reutilizável de Cadastro/Edição de Cliente */}
       <ModalCadastrarCliente

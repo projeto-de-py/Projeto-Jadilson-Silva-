@@ -1,6 +1,35 @@
 import { IconCheckmark, IconXmark } from "symbols-react";
 import { conteudoParaDiff } from "@/lib/ia";
 
+const naoTirarOFoco = (evento) => evento.preventDefault();
+
+function BotoesDeDecisao({ sugestao, aoAprovar, aoRecusar, tamanhoDoIcone }) {
+  return (
+    <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
+      <button
+        type="button"
+        className="sug-diff-btn sug-diff-aprovar"
+        title="Aprovar substituição"
+        aria-label="Aprovar substituição"
+        onMouseDown={naoTirarOFoco}
+        onClick={() => aoAprovar(sugestao)}
+      >
+        <IconCheckmark className={tamanhoDoIcone} fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        className="sug-diff-btn sug-diff-recusar"
+        title="Recusar alteração"
+        aria-label="Recusar alteração"
+        onMouseDown={naoTirarOFoco}
+        onClick={() => aoRecusar(sugestao)}
+      >
+        <IconXmark className={tamanhoDoIcone} fill="currentColor" />
+      </button>
+    </span>
+  );
+}
+
 /**
  * Diff inline estilo Antigravity: o texto antigo já aparece marcado em vermelho
  * diretamente no editor (via Decoration.inline), e este widget renderiza o texto
@@ -14,28 +43,7 @@ export function DiffSugestao({ sugestao, inline, aoAprovar, aoRecusar }) {
     return (
       <span className="sug-diff-inline" title={dica}>
         <span className="sug-diff-novo" dangerouslySetInnerHTML={{ __html: htmlNovo }} />
-        <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-aprovar"
-            title="Aprovar substituição"
-            aria-label="Aprovar substituição"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoAprovar(sugestao)}
-          >
-            <IconCheckmark className="size-3" fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-recusar"
-            title="Recusar alteração"
-            aria-label="Recusar alteração"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoRecusar(sugestao)}
-          >
-            <IconXmark className="size-3" fill="currentColor" />
-          </button>
-        </span>
+        <BotoesDeDecisao sugestao={sugestao} aoAprovar={aoAprovar} aoRecusar={aoRecusar} tamanhoDoIcone="size-3" />
       </span>
     );
   }
@@ -47,33 +55,10 @@ export function DiffSugestao({ sugestao, inline, aoAprovar, aoRecusar }) {
           {sugestao.titulo || "Sugestão da IA"}
           {sugestao.motivo ? ` — ${sugestao.motivo}` : ""}
         </span>
-        <span className="sug-diff-acoes" role="group" aria-label="Ações da sugestão">
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-aprovar"
-            title="Aprovar substituição"
-            aria-label="Aprovar substituição"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoAprovar(sugestao)}
-          >
-            <IconCheckmark className="size-3.5" fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            className="sug-diff-btn sug-diff-recusar"
-            title="Recusar alteração"
-            aria-label="Recusar alteração"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aoRecusar(sugestao)}
-          >
-            <IconXmark className="size-3.5" fill="currentColor" />
-          </button>
-        </span>
+        <BotoesDeDecisao sugestao={sugestao} aoAprovar={aoAprovar} aoRecusar={aoRecusar} tamanhoDoIcone="size-3.5" />
       </div>
       <div className="sug-diff-novo sug-diff-novo-bloco" dangerouslySetInnerHTML={{ __html: htmlNovo }} />
-      {sugestao.verificar_fonte && (
-        <p className="sug-diff-fonte">Cita súmula, tema ou julgado: confira a fonte oficial antes de usar.</p>
-      )}
+      {sugestao.verificar_fonte && <p className="sug-diff-fonte">Cita súmula, tema ou julgado: confira a fonte oficial antes de usar.</p>}
     </div>
   );
 }

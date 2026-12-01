@@ -1,4 +1,4 @@
-"""Webhooks de Assinatura Digital (Autentique / ZapSign) e do Asaas.
+"""Webhooks de Assinatura Digital (Autentique) e do Asaas.
 
 Nao usam o cookie de sessao nem CSRF (quem chama e o provedor): cada um se
 autentica por um segredo compartilhado, comparado em tempo constante. Sem o
@@ -51,26 +51,16 @@ async def _ler_json(request: Request) -> dict:
     "/autentique",
     summary="Webhook do Autentique (autenticado por segredo)",
 )
-@router.post(
-    "/zapsign",
-    summary="Webhook de assinatura digital (Autentique / ZapSign)",
-)
 async def webhook_assinatura(
     request: Request,
     servico: AssinaturaService = Depends(get_assinatura_service),
 ) -> dict:
     s = get_settings()
-    esperado_aut = (
+    esperado = (
         s.autentique_webhook_secret.get_secret_value()
         if s.autentique_webhook_secret
         else None
     )
-    esperado_zap = (
-        s.zapsign_webhook_secret.get_secret_value()
-        if s.zapsign_webhook_secret
-        else None
-    )
-    esperado = esperado_aut or esperado_zap
     if esperado is None:
         raise HTTPException(
             http_status.HTTP_503_SERVICE_UNAVAILABLE, "Webhook nao configurado."
@@ -78,7 +68,6 @@ async def webhook_assinatura(
 
     informado = (
         request.headers.get(s.autentique_webhook_header)
-        or request.headers.get(s.zapsign_webhook_header)
         or request.headers.get("X-Autentique-Signature")
     )
     if not _segredo_confere(informado, esperado):

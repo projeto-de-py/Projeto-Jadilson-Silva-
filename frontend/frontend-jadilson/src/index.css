@@ -4,6 +4,7 @@
 @import "./styles/tokens.css";
 @import "./styles/globals.css";
 @import "./styles/bencho.css";
+@import "./styles/chat-ia.css";
 
 /* Animação de desenho dos caminhos decorativos do login */
 @keyframes floating-path-draw {

@@ -249,8 +249,6 @@ export function useDocumentos() {
   };
 }
 
-// ---------- Exportação em PDF (diálogo de impressão: "Salvar como PDF") ----------
-
 export const PADRAO_PAGINA = {
   nome: "Padrão do escritório (ABNT)",
   margens: "30mm 20mm 20mm 30mm", // superior, direita, inferior, esquerda

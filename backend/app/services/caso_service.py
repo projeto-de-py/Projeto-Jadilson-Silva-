@@ -90,7 +90,6 @@ class CasoService:
         self.usuarios = usuarios
         self.permissoes = permissoes
 
-    # ------------------------------------------------------------- leitura
 
     def listar(self, usuario: Usuario, **filtros: Any) -> dict:
         itens, total = self.casos.listar(usuario=usuario, **filtros)
@@ -113,7 +112,6 @@ class CasoService:
         self.buscar(caso_id, usuario)  # aplica o mesmo escopo de visibilidade
         return self.historico.listar_por_caso(caso_id)
 
-    # ------------------------------------------------------------- criacao
 
     def criar(self, dados: CasoCreate, operador: Usuario) -> Caso:
         cliente = self._cliente_valido(dados.cliente_id, operador)
@@ -164,7 +162,6 @@ class CasoService:
             GeradorNotificacaoCaso(NotificacaoService(NotificacaoRepository(self.casos.db))).atribuido(responsavel.id, caso.id)
         return caso
 
-    # -------------------------------------------------------- atualizacao
 
     def atualizar(self, caso_id: int, dados: CasoUpdate, operador: Usuario) -> Caso:
         caso = self.buscar(caso_id, operador)
@@ -224,7 +221,6 @@ class CasoService:
         )
         return caso
 
-    # -------------------------------------------------------- arquivamento
 
     def arquivar(self, caso_id: int, admin: Usuario) -> Caso:
         """Soft delete: preserva historico, prazos, andamentos e acessos."""
@@ -245,7 +241,6 @@ class CasoService:
         )
         return caso
 
-    # ------------------------------------------------------------- privado
 
     def _cliente_valido(self, cliente_id: int, operador: Usuario):
         """Cliente acessivel ao operador e ativo (senao 404/422)."""

@@ -6,7 +6,7 @@ import { gerarPdfBase64 } from "@/lib/documentos";
 import { useSessao } from "@/context/sessao";
 
 /**
- * Envia o documento aberto no editor para assinatura eletrônica (ZapSign):
+ * Envia o documento aberto no editor para assinatura eletrônica (Autentique):
  * gera o PDF no navegador e manda para POST /api/assinaturas, que entrega o link
  * ao WhatsApp/e-mail do cliente cadastrado.
  */

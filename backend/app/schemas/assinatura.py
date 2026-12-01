@@ -1,4 +1,4 @@
-"""Contratos da assinatura eletronica. Tokens do ZapSign nunca saem na resposta."""
+"""Contratos da assinatura eletronica. Tokens do provedor nunca saem na resposta."""
 
 from datetime import datetime
 

@@ -52,7 +52,6 @@ class ClienteHttp:
         self._http = http or httpx.Client(timeout=timeout)
         self._cache = cache if cache is not None else CacheTTL()
 
-    # ------------------------------------------------------------ ganchos
 
     def _cabecalhos(self) -> dict:
         """Cabecalhos de autenticacao desta API. Subclasses sobrescrevem; pode levantar
@@ -62,7 +61,6 @@ class ClienteHttp:
     def _nao_configurada(self) -> IntegracaoNaoConfiguradaError:
         return IntegracaoNaoConfiguradaError(self.servico, f"O {self.servico} não está configurado neste servidor.")
 
-    # ----------------------------------------------------------- chamadas
 
     def _chamar(
         self,
@@ -72,8 +70,12 @@ class ClienteHttp:
         json: dict | None = None,
         params: dict | None = None,
         url_completa: bool = False,
+        corpo_opcional: bool = False,
     ) -> JSON:
-        """Faz a chamada e devolve o JSON. Qualquer falha vira IntegracaoErro segura."""
+        """Faz a chamada e devolve o JSON. Qualquer falha vira IntegracaoErro segura.
+
+        corpo_opcional=True: uma resposta de sucesso sem corpo (ex.: 204 de um DELETE) vira {}.
+        """
         url = caminho if url_completa else f"{self._base}{caminho}"
         cabecalhos = {"Accept": "application/json", **self._cabecalhos()}
         try:
@@ -83,6 +85,8 @@ class ClienteHttp:
         except httpx.HTTPError as exc:
             raise IntegracaoErro(self.servico, f"Não foi possível conectar ao {self.servico}.") from exc
         self._conferir_status(resposta)
+        if corpo_opcional and not resposta.content:
+            return {}
         try:
             return resposta.json()
         except ValueError as exc:
@@ -97,7 +101,6 @@ class ClienteHttp:
         self._cache.guardar(chave, resultado, ttl_segundos)
         return resultado
 
-    # ------------------------------------------------------------- erros
 
     def _conferir_status(self, resposta: httpx.Response) -> None:
         codigo = resposta.status_code

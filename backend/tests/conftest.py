@@ -64,7 +64,7 @@ def isolar_integracoes_externas(monkeypatch):
     # pelas chamadas explicitas as rotinas de geracao nos proprios testes.
     monkeypatch.setattr(cfg, "notificacoes_varredura_minutos", 0)
     for campo in (
-        "openrouter_api_key", "zapsign_api_token", "zapsign_webhook_secret",
+        "openrouter_api_key", "autentique_api_token", "autentique_webhook_secret",
         "asaas_api_key", "asaas_webhook_token",
     ):
         monkeypatch.setattr(cfg, campo, None)

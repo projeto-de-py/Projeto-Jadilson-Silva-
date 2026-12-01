@@ -31,8 +31,8 @@ from app.repositories.evento_webhook_repository import EventoWebhookRepository
 from app.services.assinatura_service import AssinaturaService
 from app.services.asaas import AsaasService
 from app.services.financeiro_service import FinanceiroService
-from app.services.zapsign import ZapSignService
-from tests.test_integracoes import PDF, _asaas_handler, _zap_ok
+from app.services.autentique import AutentiqueService
+from tests.test_integracoes import PDF, _asaas_handler, _aut_ok
 
 CSRF = "X-CSRF-Token"
 
@@ -59,17 +59,17 @@ def instalar_asaas(app, db_session):
 
 
 @pytest.fixture()
-def instalar_zapsign(app, db_session):
-    """Mock do ZapSign (nenhum teste fala com a internet)."""
+def instalar_autentique(app, db_session):
+    """Mock do Autentique (nenhum teste fala com a internet)."""
 
-    def _instalar(handler, token: str | None = "tok-zap"):
-        zap = ZapSignService(token, "https://zap.test/api/v1", _cliente_http(handler))
+    def _instalar(handler, token: str | None = "tok-aut"):
+        aut = AutentiqueService(token, "https://aut.test/graphql", http=_cliente_http(handler))
         app.dependency_overrides[get_assinatura_service] = lambda: AssinaturaService(
             AssinaturaRepository(db_session),
             ClienteRepository(db_session),
             CasoRepository(db_session),
             EventoWebhookRepository(db_session),
-            zap,
+            aut,
         )
 
     return _instalar
@@ -147,7 +147,7 @@ class TestRemocaoDeCliente:
         assinatura = Assinatura(
             cliente_id=cliente.id,
             titulo="Procuracao",
-            zapsign_doc_token="doc-teste",
+            documento_token="doc-teste",
             status="ENVIADO",
             signatario_nome=cliente.nome,
             pdf_sha256="0" * 64,
@@ -219,7 +219,7 @@ class TestCasoPertenceAoCliente:
         assert db_session.query(Cobranca).count() == 1
 
     def test_assinatura_com_caso_de_outro_cliente_404(
-        self, client, csrf_admin, criar_cliente, instalar_zapsign, db_session
+        self, client, csrf_admin, criar_cliente, instalar_autentique, db_session
     ):
         cliente_a = criar_cliente(
             "Cliente A", cpf_cnpj="11111111111", email="a@exemplo.com"
@@ -228,7 +228,7 @@ class TestCasoPertenceAoCliente:
             "Cliente B", cpf_cnpj="22222222222", email="b@exemplo.com"
         )
         caso_de_b = _caso_do(db_session, cliente_b, "Caso do B")
-        instalar_zapsign(_zap_ok())
+        instalar_autentique(_aut_ok())
 
         resp = client.post(
             "/api/assinaturas",
@@ -244,13 +244,13 @@ class TestCasoPertenceAoCliente:
         assert db_session.query(Assinatura).count() == 0
 
     def test_assinatura_com_caso_do_mesmo_cliente_201(
-        self, client, csrf_admin, criar_cliente, instalar_zapsign, db_session
+        self, client, csrf_admin, criar_cliente, instalar_autentique, db_session
     ):
         cliente_a = criar_cliente(
             "Cliente A", cpf_cnpj="11111111111", email="a@exemplo.com"
         )
         caso_de_a = _caso_do(db_session, cliente_a, "Caso do A")
-        instalar_zapsign(_zap_ok())
+        instalar_autentique(_aut_ok())
 
         resp = client.post(
             "/api/assinaturas",

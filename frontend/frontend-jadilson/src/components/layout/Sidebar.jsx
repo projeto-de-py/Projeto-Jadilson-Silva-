@@ -94,7 +94,6 @@ export function Sidebar({ aoNavegar, indicador, user, onLogout, onAdicionarContr
 
   return (
     <aside className="bg-bg border-border flex h-full w-68 shrink-0 flex-col border-r">
-      {/* Cabeçalho institucional: apenas a marca gráfica oficial, sem repetir o nome do usuário */}
       <div className="flex h-24 items-center px-5 select-none">
         <img
           src={logo}
@@ -107,7 +106,6 @@ export function Sidebar({ aoNavegar, indicador, user, onLogout, onAdicionarContr
         <NavList aoNavegar={aoNavegar} indicador={indicador} user={user} />
       </div>
 
-      {/* Único card de perfil do advogado: botão interativo com menu da conta */}
       <div className="border-border border-t p-4">
         <div ref={contaRef} className="relative">
           <button

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   IconCalendar,
@@ -90,7 +91,17 @@ export function Prazos() {
 
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [emTransicao, setEmTransicao] = useState(null);
-  const [busca, setBusca] = useState("");
+  // A busca vive na URL (?busca=...) para o link ser compartilhavel.
+  const [parametros, setParametros] = useSearchParams();
+  const [busca, setBusca] = useState(() => parametros.get("busca") || "");
+
+  function mudarBusca(valor) {
+    setBusca(valor);
+    const proximos = new URLSearchParams(parametros);
+    if (valor.trim()) proximos.set("busca", valor);
+    else proximos.delete("busca");
+    setParametros(proximos, { replace: true });
+  }
   const [filtroArea, setFiltroArea] = useState("TODAS");
   const [modal, setModal] = useState({ aberto: false, prazo: null });
 
@@ -254,7 +265,7 @@ export function Prazos() {
             placeholder="Buscar por título, cliente ou número do processo..."
             className="ps-9"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => mudarBusca(e.target.value)}
           />
         </div>
         <div className="sm:w-56">

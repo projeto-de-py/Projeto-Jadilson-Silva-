@@ -17,7 +17,7 @@ import {
   subWeeks,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
   IconArrowUturnBackward,
   IconCalendar,
@@ -258,6 +258,16 @@ export function Agenda() {
   const [ocultos, setOcultos] = useState(() => new Set());
   const [selecionado, setSelecionado] = useState(null);
   const [modal, setModal] = useState(null); // { modo: "criar"|"editar", compromisso?, dia?, hora? }
+
+  // Deep-link: /agenda?novo=1 abre o modal de novo compromisso e limpa o param.
+  const [parametros, setParametros] = useSearchParams();
+  useEffect(() => {
+    if (parametros.get("novo") !== "1") return;
+    abrirNovo(HOJE);
+    const restantes = new URLSearchParams(parametros);
+    restantes.delete("novo");
+    setParametros(restantes, { replace: true });
+  }, [parametros, setParametros]);
 
   const periodo = useMemo(() => periodoDe(ref, visao), [ref, visao]);
   const periodoChave = `${periodo.de}|${periodo.ate}|${filtros.responsavelId}|${filtros.status}|${filtros.tipo}`;

@@ -38,7 +38,6 @@ class AsaasService(ClienteHttp):
             raise self._nao_configurada()
         return {"access_token": self._key, "Content-Type": "application/json", "User-Agent": "jadilson-adv"}
 
-    # ---------------------------------------------------------------- clientes
 
     def criar_cliente(self, *, nome: str, cpf_cnpj: str, email: str | None, telefone: str | None) -> str:
         """Cadastra o cliente no Asaas e devolve o id. Reaproveita se o documento ja existir la."""
@@ -56,7 +55,6 @@ class AsaasService(ClienteHttp):
             raise IntegracaoErro(self.servico, "O Asaas nao devolveu o identificador do cliente.")
         return criado["id"]
 
-    # --------------------------------------------------------------- cobrancas
 
     def criar_cobranca(
         self,
@@ -93,6 +91,10 @@ class AsaasService(ClienteHttp):
             if itens:
                 return itens
         return [criada]
+
+    def excluir_cobranca(self, payment_id: str) -> None:
+        """Remove a cobranca no Asaas. O Asaas recusa cobrancas ja pagas (erro de integracao)."""
+        self._chamar("DELETE", f"/payments/{payment_id}", corpo_opcional=True)
 
     def consultar_pagamento(self, payment_id: str) -> dict:
         """Estado atual da cobranca no Asaas (usado para confirmar webhooks)."""

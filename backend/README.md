@@ -367,20 +367,18 @@ Para ajustar o comportamento da IA, edite os `.md` (nenhum codigo). Cada respost
 Config (`.env`): `IA_PROVEDOR=simulado`, `IA_LIMITE_SUGERIR_HORA=60`, `IA_LIMITE_COMPLETAR_MINUTO=40`.
 
 
-## Integracoes: assinatura (Autentique padrao / ZapSign), cobranca (Asaas) e IA real
-
-O provedor de assinatura e escolhido em `assinatura_provedor` (padrao
-**`autentique`**; `zapsign` como alternativa) — os dois tem webhook proprio.
+## Integracoes: assinatura (Autentique), cobranca (Asaas) e IA real
 
 | Metodo | Rota | Acesso | Descricao |
 |---|---|---|---|
-| POST | `/api/assinaturas` | **Admin** + CSRF | Envia um PDF (`pdf_base64`) ao provedor configurado (Autentique por padrao) para o cliente assinar (WhatsApp/e-mail do cadastro). Valida que e PDF e no maximo 10 MB |
+| POST | `/api/assinaturas` | **Admin** + CSRF | Envia um PDF (`pdf_base64`) ao Autentique para o cliente assinar (e-mail do cadastro; WhatsApp se nao houver e-mail). Valida que e PDF e no maximo 10 MB |
 | GET | `/api/assinaturas` e `/{id}` | **Admin** | Lista/consulta o status (`ENVIADO`, `ASSINADO`, `RECUSADO`) |
+| DELETE | `/api/assinaturas/{id}` | **Admin** + CSRF | Exclui o documento no Autentique e no app (nao vale para documento ja `ASSINADO`) |
 | POST | `/api/financeiro/cobrancas` | **Admin** + CSRF | Emite cobranca Pix ou boleto, avulsa ou parcelada (ate 24x). Cria o cliente no Asaas na primeira vez |
 | GET | `/api/financeiro/cobrancas` | **Admin** | Lista (`cliente_id`, `status`) |
+| DELETE | `/api/financeiro/cobrancas/{id}` | **Admin** + CSRF | Exclui a cobranca no Asaas e no app (nao vale para cobranca ja `RECEBIDA`) |
 | GET | `/api/financeiro/clientes/{id}/resumo` | **Admin** | Pendente, recebido e vencido do cliente |
-| POST | `/api/v1/webhooks/autentique` | segredo no header `X-Autentique-Secret` | Atualiza a assinatura para `ASSINADO`/`RECUSADO` |
-| POST | `/api/v1/webhooks/zapsign` | segredo no header `X-Zapsign-Secret` | Atualiza a assinatura para `ASSINADO` |
+| POST | `/api/v1/webhooks/autentique` | segredo no header `X-Autentique-Secret` | Atualiza a assinatura para `ASSINADO` ou `RECUSADO` |
 | POST | `/api/v1/webhooks/asaas` | token `asaas-access-token` | `PAYMENT_RECEIVED`/`CONFIRMED` -> RECEBIDA, `PAYMENT_OVERDUE` -> VENCIDA |
 
 Seguranca dos webhooks: sem sessao nem CSRF (quem chama e o provedor), mas **fecham (503) se o segredo nao estiver

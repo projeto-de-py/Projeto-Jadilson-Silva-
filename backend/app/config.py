@@ -99,21 +99,27 @@ class Settings(BaseSettings):
     openrouter_site_url: str = "http://localhost:5173"
     openrouter_app_nome: str = "Jadilson Silva Adv."
     ia_timeout_segundos: int = 60
-    ia_max_tokens: int = 2048
+    # Saida do modelo. Reescrever um trecho grande (ex.: qualificacao inteira em HTML) passava de
+    # 2048 e o JSON chegava cortado.
+    ia_max_tokens: int = 4096
 
-    # ZapSign (assinatura eletronica). Segredos nunca vao para log nem resposta.
-    assinatura_provedor: str = "autentique"
+    # Ditado por voz (app/ia/voz.py): Whisper rodando no proprio servidor, o audio nao sai daqui.
+    # Modelos: tiny, base, small (padrao, bom em portugues), medium (melhor e mais lento).
+    whisper_modelo: str = "small"
+    whisper_dispositivo: str = "cpu"  # "cuda" se o servidor tiver GPU NVIDIA
+    whisper_computacao: str = "int8"  # int8 na CPU; float16 na GPU
+    whisper_pre_carregar: bool = True  # carrega o modelo ao ligar o servidor (nao nos testes)
+    voz_limite_minuto: int = 60  # trechos de audio por usuario/minuto
+    voz_parcial_limite_minuto: int = 120  # previas enquanto a pessoa fala (~1 por segundo)
+
+    # Autentique (assinatura eletronica). Segredos nunca vao para log nem resposta.
     autentique_api_url: str = "https://api.autentique.com.br/v2/graphql"
     autentique_api_token: SecretStr | None = None
     autentique_sandbox: bool = False
+    # O webhook e autenticado por um segredo compartilhado, enviado em um header
+    # configurado no painel do Autentique (nome abaixo).
     autentique_webhook_secret: SecretStr | None = None
     autentique_webhook_header: str = "X-Autentique-Secret"
-    zapsign_api_url: str = "https://api.zapsign.com.br/api/v1"
-    zapsign_api_token: SecretStr | None = None
-    # O webhook e autenticado por um segredo compartilhado, enviado em um header
-    # configurado no painel do ZapSign (nome abaixo).
-    zapsign_webhook_secret: SecretStr | None = None
-    zapsign_webhook_header: str = "X-Zapsign-Secret"
 
     # Asaas (cobranca). O padrao e o SANDBOX: producao so quando a URL for trocada de proposito.
     asaas_api_url: str = "https://api-sandbox.asaas.com/v3"
@@ -200,8 +206,8 @@ def validar_configuracao_seguranca(settings: Settings | None = None) -> None:
 
     if s.ia_provedor == "openrouter" and not s.openrouter_api_key:
         problemas.append("IA_PROVEDOR=openrouter exige OPENROUTER_API_KEY")
-    if s.zapsign_api_token and not s.zapsign_webhook_secret:
-        problemas.append("ZAPSIGN_API_TOKEN definido sem ZAPSIGN_WEBHOOK_SECRET (o webhook ficaria sem autenticacao)")
+    if s.autentique_api_token and not s.autentique_webhook_secret:
+        problemas.append("AUTENTIQUE_API_TOKEN definido sem AUTENTIQUE_WEBHOOK_SECRET (o webhook ficaria sem autenticacao)")
     if s.asaas_api_key and not s.asaas_webhook_token:
         problemas.append("ASAAS_API_KEY definido sem ASAAS_WEBHOOK_TOKEN (o webhook ficaria sem autenticacao)")
     if eh_producao(s) and s.asaas_api_key and "sandbox" in s.asaas_api_url:
