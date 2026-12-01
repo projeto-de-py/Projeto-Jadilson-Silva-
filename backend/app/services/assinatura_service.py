@@ -1,4 +1,4 @@
-"""Regras da assinatura eletronica: enviar o PDF ao provedor (Autentique/ZapSign) e acompanhar o status."""
+"""Regras da assinatura eletronica: enviar o PDF ao Autentique e acompanhar o status."""
 
 import base64
 import binascii
@@ -6,6 +6,7 @@ import hashlib
 from datetime import datetime, timezone
 
 from app.config import get_settings
+from app.integrations.erros import IntegracaoNaoEncontradaError
 from app.models.assinatura import (
     ST_ASSINADO,
     ST_ENVIADO,
@@ -24,7 +25,7 @@ from app.services.notificacao_service import (
     GeradorNotificacaoFinanceira,
     NotificacaoService,
 )
-from app.services.zapsign import ZapSignService
+from app.services.autentique import AutentiqueService
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
@@ -56,8 +57,7 @@ def validar_pdf(pdf_base64: str) -> tuple[str, bytes]:
 
 
 def _extrair_dados_webhook(payload: dict) -> tuple[str | None, str, str]:
-    """Extrai (token, tipo_evento, status) tanto de payloads Autentique quanto ZapSign."""
-    doc = payload.get("doc") if isinstance(payload.get("doc"), dict) else {}
+    """Extrai (token, tipo_evento, status) do payload do webhook do Autentique."""
     evento_aut = (
         payload.get("event") if isinstance(payload.get("event"), dict) else {}
     )
@@ -79,34 +79,26 @@ def _extrair_dados_webhook(payload: dict) -> tuple[str | None, str, str]:
 
     token = (
         payload.get("token")
-        or doc.get("token")
         or obj_aut.get("document")
         or obj_aut.get("id")
         or doc_aut.get("uuid")
         or doc_aut.get("id")
     )
     tipo = str(
-        payload.get("event_type")
-        or evento_aut.get("type")
+        evento_aut.get("type")
         or payload.get("evento")
         or ""
     )
     status_payload = str(
         payload.get("status")
-        or doc.get("status")
         or obj_aut.get("status")
         or ""
     )
     if not status_payload and tipo:
         tl = tipo.lower()
-        if tl in (
-            "document.finished",
-            "signature.accepted",
-            "doc_signed",
-            "assinado",
-        ):
+        if tl in ("document.finished", "signature.accepted", "assinado"):
             status_payload = "signed"
-        elif tl in ("signature.rejected", "doc_refused", "recusado"):
+        elif tl in ("signature.rejected", "recusado"):
             status_payload = "refused"
 
     return (str(token) if token else None), tipo, status_payload
@@ -119,15 +111,14 @@ class AssinaturaService:
         clientes: ClienteRepository,
         casos: CasoRepository,
         eventos: EventoWebhookRepository,
-        zapsign: ZapSignService,
+        provedor: AutentiqueService,
     ):
         self.assinaturas = assinaturas
         self.clientes = clientes
         self.casos = casos
         self.eventos = eventos
-        self.zapsign = zapsign
+        self.provedor = provedor
 
-    # ------------------------------------------------------------------ envio
 
     def enviar(self, dados: AssinaturaCreate, operador: Usuario) -> Assinatura:
         cliente = self.clientes.buscar_por_id(dados.cliente_id)
@@ -144,7 +135,7 @@ class AssinaturaService:
             )
 
         pdf_b64, pdf_bytes = validar_pdf(dados.pdf_base64)
-        resposta = self.zapsign.criar_documento(
+        resposta = self.provedor.criar_documento(
             nome=dados.titulo,
             pdf_base64=pdf_b64,
             signatario_nome=cliente.nome,
@@ -156,7 +147,7 @@ class AssinaturaService:
             cliente_id=cliente.id,
             caso_id=dados.caso_id,
             titulo=dados.titulo,
-            zapsign_doc_token=resposta["token"],
+            documento_token=resposta["token"],
             link_assinatura=resposta.get("link"),
             status=ST_ENVIADO,
             signatario_nome=cliente.nome,
@@ -165,10 +156,27 @@ class AssinaturaService:
             criado_por=operador.id,
         )
 
-    # ---------------------------------------------------------------- webhook
+
+    def excluir(self, assinatura_id: int) -> None:
+        """Apaga o documento no provedor e no app. Documento ja assinado nao pode ser apagado."""
+        assinatura = self.assinaturas.buscar_por_id(assinatura_id)
+        if assinatura is None:
+            raise RegistroNaoEncontradoError("Assinatura nao encontrada")
+        if assinatura.status == ST_ASSINADO:
+            raise AssinaturaDadosInvalidosError("Um documento ja assinado nao pode ser excluido.")
+
+        # Primeiro no provedor: se ele recusar, o documento continua no app (nada fica pela metade).
+        # Sem token (envio que falhou) ou ja removido la (404): limpa so o registro local.
+        if assinatura.documento_token:
+            try:
+                self.provedor.excluir_documento(assinatura.documento_token)
+            except IntegracaoNaoEncontradaError:
+                pass
+        self.assinaturas.remover(assinatura)
+
 
     def processar_webhook(self, payload: dict) -> str:
-        """Atualiza o status quando o provedor (Autentique/ZapSign) avisa."""
+        """Atualiza o status quando o Autentique avisa."""
         token, tipo, status_payload = _extrair_dados_webhook(payload)
         if not isinstance(token, str) or not token:
             return "ignorado: sem token"
@@ -180,7 +188,7 @@ class AssinaturaService:
         status_real = status_payload
         if get_settings().webhooks_verificar_na_api:
             status_real = str(
-                self.zapsign.consultar_documento(token).get("status") or ""
+                self.provedor.consultar_documento(token).get("status") or ""
             )
 
         novo = _mapear_status(status_real)
@@ -188,7 +196,7 @@ class AssinaturaService:
             return f"ignorado: status {status_real or '?'}"
 
         if not self.eventos.registrar(
-            "zapsign", f"{token}:{tipo}:{status_real}", tipo or status_real
+            "autentique", f"{token}:{tipo}:{status_real}", tipo or status_real
         ):
             return "duplicado"
         if assinatura.status == ST_ASSINADO:

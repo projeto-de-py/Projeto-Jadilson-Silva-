@@ -1,4 +1,4 @@
-"""ZapSign, Asaas e OpenRouter (IA): servicos, rotas e webhooks com HTTP SIMULADO.
+"""Autentique, Asaas e OpenRouter (IA): servicos, rotas e webhooks com HTTP SIMULADO.
 
 Nenhum teste toca a internet: o `httpx.Client` e trocado por um MockTransport.
 Foco em seguranca: so admin opera, webhook so com segredo, evento repetido nao
@@ -34,7 +34,7 @@ from app.repositories.evento_webhook_repository import EventoWebhookRepository
 from app.services.assinatura_service import AssinaturaService
 from app.services.asaas import AsaasService
 from app.services.financeiro_service import FinanceiroService
-from app.services.zapsign import ZapSignService
+from app.services.autentique import AutentiqueService
 from tests.conftest import PADRAO
 
 CSRF = "X-CSRF-Token"
@@ -51,19 +51,19 @@ def _cliente_http(handler) -> httpx.Client:
 def cfg(monkeypatch):
     """Config de teste: segredos definidos e sem confirmacao na API (cada teste liga se quiser)."""
     s = get_settings()
-    monkeypatch.setattr(s, "zapsign_webhook_secret", SecretStr("segredo-zap"))
+    monkeypatch.setattr(s, "autentique_webhook_secret", SecretStr("segredo-aut"))
     monkeypatch.setattr(s, "asaas_webhook_token", SecretStr("token-asaas"))
     monkeypatch.setattr(s, "webhooks_verificar_na_api", False)
     return s
 
 
 @pytest.fixture()
-def instalar_zapsign(app, db_session):
-    def _instalar(handler, token: str | None = "tok-zap"):
-        zap = ZapSignService(token, "https://zap.test/api/v1", _cliente_http(handler))
+def instalar_autentique(app, db_session):
+    def _instalar(handler, token: str | None = "tok-aut"):
+        aut = AutentiqueService(token, "https://aut.test/graphql", http=_cliente_http(handler))
         app.dependency_overrides[get_assinatura_service] = lambda: AssinaturaService(
             AssinaturaRepository(db_session), ClienteRepository(db_session),
-            CasoRepository(db_session), EventoWebhookRepository(db_session), zap,
+            CasoRepository(db_session), EventoWebhookRepository(db_session), aut,
         )
     return _instalar
 
@@ -79,13 +79,20 @@ def instalar_asaas(app, db_session):
     return _instalar
 
 
-def _zap_ok(chamadas=None):
+def _graphql(dados: dict) -> httpx.Response:
+    return httpx.Response(200, json={"data": dados})
+
+
+def _aut_ok(chamadas=None):
+    """Autentique simulado: cria (multipart), consulta e exclui documentos (tudo e POST no mesmo endereco)."""
     def handler(req: httpx.Request) -> httpx.Response:
         if chamadas is not None:
             chamadas.append(req)
-        if req.method == "POST":
-            return httpx.Response(200, json={"token": "doc-123", "signers": [{"token": "sig-1", "sign_url": "https://app.zapsign.com.br/verificar/sig-1"}]})
-        return httpx.Response(200, json={"token": "doc-123", "status": "signed"})
+        if b"createDocument" in req.content:
+            return _graphql({"createDocument": {"id": "doc-123", "signatures": [{"public_id": "sig-1", "link": {"short_link": "https://assina.test/sig-1"}}]}})
+        if b"deleteDocument" in req.content:
+            return _graphql({"deleteDocument": True})
+        return _graphql({"document": {"id": "doc-123", "signatures": [{"public_id": "sig-1", "signed": {"created_at": "2026-12-01"}, "rejected": None}]}})
     return handler
 
 
@@ -94,30 +101,28 @@ def cliente_completo(criar_cliente):
     return criar_cliente(nome="Maria da Silva", cpf_cnpj="12345678909", email="maria@exemplo.com", telefone="75999991234")
 
 
-# ============================================================ ZapSign: envio
+# ======================================================== Autentique: envio
 
-class TestEnvioZapSign:
+class TestEnvioAutentique:
     def _enviar(self, client, csrf, cliente_id, pdf=PDF, **extra):
         return client.post("/api/assinaturas", headers={CSRF: csrf}, json={"titulo": "Procuração", "cliente_id": cliente_id, "pdf_base64": pdf, **extra})
 
-    def test_envia_e_guarda_sem_expor_tokens(self, client, csrf_admin, cliente_completo, instalar_zapsign, db_session):
+    def test_envia_e_guarda_sem_expor_tokens(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
         chamadas: list = []
-        instalar_zapsign(_zap_ok(chamadas))
+        instalar_autentique(_aut_ok(chamadas))
         resp = self._enviar(client, csrf_admin, cliente_completo.id)
         assert resp.status_code == 201, resp.text
         corpo = resp.json()
-        assert corpo["status"] == "ENVIADO" and corpo["link_assinatura"].startswith("https://app.zapsign")
+        assert corpo["status"] == "ENVIADO" and corpo["link_assinatura"] == "https://assina.test/sig-1"
         assert "token" not in json.dumps(corpo).lower() and "doc-123" not in json.dumps(corpo)
         req = chamadas[0]
-        assert req.headers["authorization"] == "Bearer tok-zap"
-        enviado = json.loads(req.content)
-        sig = enviado["signers"][0]
-        assert enviado["base64_pdf"] == PDF and sig["name"] == "Maria da Silva" and sig["phone_number"] == "75999991234" and sig["phone_country"] == "55"
+        assert req.headers["authorization"] == "Bearer tok-aut"
+        assert b"Maria da Silva" in req.content and b"maria@exemplo.com" in req.content and b"%PDF-" in req.content
         salvo = db_session.scalars(select(Assinatura)).one()
-        assert salvo.zapsign_doc_token == "doc-123" and len(salvo.pdf_sha256) == 64
+        assert salvo.documento_token == "doc-123" and len(salvo.pdf_sha256) == 64
 
-    def test_so_admin_envia(self, client, csrf_de, cliente_completo, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
+    def test_so_admin_envia(self, client, csrf_de, cliente_completo, instalar_autentique):
+        instalar_autentique(_aut_ok())
         resp = self._enviar(client, csrf_de(PADRAO), cliente_completo.id)
         assert resp.status_code == 403
 
@@ -125,110 +130,124 @@ class TestEnvioZapSign:
         assert client.post("/api/assinaturas", json={}).status_code == 401
 
     @pytest.mark.parametrize("pdf", [base64.b64encode(b"nao e um pdf " * 20).decode(), "%%%%" * 40])
-    def test_recusa_arquivo_que_nao_e_pdf(self, client, csrf_admin, cliente_completo, instalar_zapsign, pdf):
-        instalar_zapsign(_zap_ok())
+    def test_recusa_arquivo_que_nao_e_pdf(self, client, csrf_admin, cliente_completo, instalar_autentique, pdf):
+        instalar_autentique(_aut_ok())
         assert self._enviar(client, csrf_admin, cliente_completo.id, pdf=pdf).status_code == 422
 
-    def test_cliente_sem_contato_422(self, client, csrf_admin, criar_cliente, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
+    def test_cliente_sem_contato_422(self, client, csrf_admin, criar_cliente, instalar_autentique):
+        instalar_autentique(_aut_ok())
         c = criar_cliente(nome="Sem Contato")
         assert self._enviar(client, csrf_admin, c.id).status_code == 422
 
-    def test_cliente_inexistente_404(self, client, csrf_admin, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
+    def test_cliente_inexistente_404(self, client, csrf_admin, instalar_autentique):
+        instalar_autentique(_aut_ok())
         assert self._enviar(client, csrf_admin, 9999).status_code == 404
 
-    def test_caso_inexistente_404(self, client, csrf_admin, cliente_completo, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
+    def test_caso_inexistente_404(self, client, csrf_admin, cliente_completo, instalar_autentique):
+        instalar_autentique(_aut_ok())
         assert self._enviar(client, csrf_admin, cliente_completo.id, caso_id=9999).status_code == 404
 
-    def test_campo_extra_e_422(self, client, csrf_admin, cliente_completo, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
+    def test_campo_extra_e_422(self, client, csrf_admin, cliente_completo, instalar_autentique):
+        instalar_autentique(_aut_ok())
         assert self._enviar(client, csrf_admin, cliente_completo.id, status="ASSINADO").status_code == 422
 
-    def test_provedor_recusa_credencial_vira_502_sem_vazar_token(self, client, csrf_admin, cliente_completo, instalar_zapsign):
-        instalar_zapsign(lambda req: httpx.Response(401, json={"detail": "bad token tok-zap"}))
+    def test_provedor_recusa_credencial_vira_502_sem_vazar_token(self, client, csrf_admin, cliente_completo, instalar_autentique):
+        instalar_autentique(lambda req: httpx.Response(401, json={"detail": "bad token tok-aut"}))
         resp = self._enviar(client, csrf_admin, cliente_completo.id)
-        assert resp.status_code == 502 and "tok-zap" not in resp.text
+        assert resp.status_code == 502 and "tok-aut" not in resp.text
 
-    def test_sem_token_configurado_e_503(self, client, csrf_admin, cliente_completo, instalar_zapsign):
-        instalar_zapsign(_zap_ok(), token=None)
+    def test_sem_token_configurado_e_503(self, client, csrf_admin, cliente_completo, instalar_autentique):
+        instalar_autentique(_aut_ok(), token=None)
         assert self._enviar(client, csrf_admin, cliente_completo.id).status_code == 503
 
-    def test_timeout_vira_502(self, client, csrf_admin, cliente_completo, instalar_zapsign):
+    def test_timeout_vira_502(self, client, csrf_admin, cliente_completo, instalar_autentique):
         def lento(req):
             raise httpx.ReadTimeout("lento", request=req)
-        instalar_zapsign(lento)
+        instalar_autentique(lento)
         assert self._enviar(client, csrf_admin, cliente_completo.id).status_code == 502
 
 
-# ========================================================= ZapSign: webhook
+# ===================================================== Autentique: webhook
 
 def _assinatura(db_session, cliente, token="doc-123", status="ENVIADO"):
-    a = Assinatura(cliente_id=cliente.id, titulo="Procuração", zapsign_doc_token=token, status=status, signatario_nome=cliente.nome, pdf_sha256="0" * 64)
+    a = Assinatura(cliente_id=cliente.id, titulo="Procuração", documento_token=token, status=status, signatario_nome=cliente.nome, pdf_sha256="0" * 64)
     db_session.add(a)
     db_session.commit()
     return a
 
 
-class TestWebhookZapSign:
-    URL = "/api/v1/webhooks/zapsign"
-    EVENTO = {"event_type": "doc_signed", "token": "doc-123", "status": "signed"}
+def _evento_aut(documento="doc-123", tipo="document.finished"):
+    return {"event": {"type": tipo, "data": {"object": {"document": documento}}}}
 
-    def test_sem_segredo_configurado_fecha(self, client, monkeypatch, instalar_zapsign):
-        monkeypatch.setattr(get_settings(), "zapsign_webhook_secret", None)
-        instalar_zapsign(_zap_ok())
-        assert client.post(self.URL, json=self.EVENTO).status_code == 503
 
-    @pytest.mark.parametrize("cabecalho", [{}, {"X-Zapsign-Secret": "errado"}])
-    def test_segredo_ausente_ou_errado_401(self, client, cfg, instalar_zapsign, cabecalho):
-        instalar_zapsign(_zap_ok())
-        assert client.post(self.URL, json=self.EVENTO, headers=cabecalho).status_code == 401
+class TestWebhookAutentique:
+    URL = "/api/v1/webhooks/autentique"
+    H = {"X-Autentique-Secret": "segredo-aut"}
 
-    def test_assinado_atualiza_status_sem_sessao_nem_csrf(self, client, cfg, instalar_zapsign, cliente_completo, db_session):
-        instalar_zapsign(_zap_ok())
+    def test_sem_segredo_configurado_fecha(self, client, instalar_autentique):
+        instalar_autentique(_aut_ok())
+        assert client.post(self.URL, json=_evento_aut()).status_code == 503
+
+    @pytest.mark.parametrize("cabecalho", [{}, {"X-Autentique-Secret": "errado"}])
+    def test_segredo_ausente_ou_errado_401(self, client, cfg, instalar_autentique, cabecalho):
+        instalar_autentique(_aut_ok())
+        assert client.post(self.URL, json=_evento_aut(), headers=cabecalho).status_code == 401
+
+    def test_rota_antiga_do_zapsign_nao_existe_mais(self, client, cfg):
+        assert client.post("/api/v1/webhooks/zapsign", json={}, headers=self.H).status_code == 404
+
+    def test_assinado_atualiza_status_sem_sessao_nem_csrf(self, client, cfg, instalar_autentique, cliente_completo, db_session):
+        instalar_autentique(_aut_ok())
         a = _assinatura(db_session, cliente_completo)
-        resp = client.post(self.URL, json=self.EVENTO, headers={"X-Zapsign-Secret": "segredo-zap"})
+        resp = client.post(self.URL, json=_evento_aut(), headers=self.H)
         assert resp.status_code == 200 and resp.json()["status"] == "status=ASSINADO"
         db_session.refresh(a)
         assert a.status == "ASSINADO" and a.assinado_em is not None
 
-    def test_evento_repetido_nao_age_duas_vezes(self, client, cfg, instalar_zapsign, cliente_completo, db_session):
-        instalar_zapsign(_zap_ok())
-        _assinatura(db_session, cliente_completo)
-        h = {"X-Zapsign-Secret": "segredo-zap"}
-        assert client.post(self.URL, json=self.EVENTO, headers=h).json()["status"] == "status=ASSINADO"
-        assert client.post(self.URL, json=self.EVENTO, headers=h).json()["status"] == "duplicado"
+    def test_recusado_atualiza_status(self, client, cfg, instalar_autentique, cliente_completo, db_session):
+        instalar_autentique(_aut_ok())
+        a = _assinatura(db_session, cliente_completo)
+        resp = client.post(self.URL, json=_evento_aut(tipo="signature.rejected"), headers=self.H)
+        assert resp.status_code == 200 and resp.json()["status"] == "status=RECUSADO"
+        db_session.refresh(a)
+        assert a.status == "RECUSADO"
 
-    def test_documento_desconhecido_e_ignorado_com_200(self, client, cfg, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
-        resp = client.post(self.URL, json={**self.EVENTO, "token": "nao-existe"}, headers={"X-Zapsign-Secret": "segredo-zap"})
+    def test_evento_repetido_nao_age_duas_vezes(self, client, cfg, instalar_autentique, cliente_completo, db_session):
+        instalar_autentique(_aut_ok())
+        _assinatura(db_session, cliente_completo)
+        assert client.post(self.URL, json=_evento_aut(), headers=self.H).json()["status"] == "status=ASSINADO"
+        assert client.post(self.URL, json=_evento_aut(), headers=self.H).json()["status"] == "duplicado"
+
+    def test_documento_desconhecido_e_ignorado_com_200(self, client, cfg, instalar_autentique):
+        instalar_autentique(_aut_ok())
+        resp = client.post(self.URL, json=_evento_aut("nao-existe"), headers=self.H)
         assert resp.status_code == 200 and "ignorado" in resp.json()["status"]
 
-    def test_confirma_na_api_e_nao_confia_no_aviso(self, client, cfg, monkeypatch, instalar_zapsign, cliente_completo, db_session):
+    def test_confirma_na_api_e_nao_confia_no_aviso(self, client, cfg, monkeypatch, instalar_autentique, cliente_completo, db_session):
         monkeypatch.setattr(cfg, "webhooks_verificar_na_api", True)
-        instalar_zapsign(lambda req: httpx.Response(200, json={"token": "doc-123", "status": "pending"}))
+        pendente = _graphql({"document": {"id": "doc-123", "signatures": [{"public_id": "sig-1", "signed": None, "rejected": None}]}})
+        instalar_autentique(lambda req: pendente)
         a = _assinatura(db_session, cliente_completo)
-        resp = client.post(self.URL, json=self.EVENTO, headers={"X-Zapsign-Secret": "segredo-zap"})
+        resp = client.post(self.URL, json=_evento_aut(), headers=self.H)
         assert resp.status_code == 200 and "ignorado" in resp.json()["status"]
         db_session.refresh(a)
         assert a.status == "ENVIADO"
 
-    def test_falha_ao_confirmar_pede_reenvio(self, client, cfg, monkeypatch, instalar_zapsign, cliente_completo, db_session):
+    def test_falha_ao_confirmar_pede_reenvio(self, client, cfg, monkeypatch, instalar_autentique, cliente_completo, db_session):
         monkeypatch.setattr(cfg, "webhooks_verificar_na_api", True)
-        instalar_zapsign(lambda req: httpx.Response(500))
+        instalar_autentique(lambda req: httpx.Response(500))
         _assinatura(db_session, cliente_completo)
-        assert client.post(self.URL, json=self.EVENTO, headers={"X-Zapsign-Secret": "segredo-zap"}).status_code == 503
+        assert client.post(self.URL, json=_evento_aut(), headers=self.H).status_code == 503
 
-    def test_json_invalido_400(self, client, cfg, instalar_zapsign):
-        instalar_zapsign(_zap_ok())
-        resp = client.post(self.URL, content=b"{nao json", headers={"X-Zapsign-Secret": "segredo-zap", "Content-Type": "application/json"})
+    def test_json_invalido_400(self, client, cfg, instalar_autentique):
+        instalar_autentique(_aut_ok())
+        resp = client.post(self.URL, content=b"{nao json", headers={**self.H, "Content-Type": "application/json"})
         assert resp.status_code == 400
 
-    def test_assinado_nunca_volta_atras(self, client, cfg, instalar_zapsign, cliente_completo, db_session):
-        instalar_zapsign(_zap_ok())
+    def test_assinado_nunca_volta_atras(self, client, cfg, instalar_autentique, cliente_completo, db_session):
+        instalar_autentique(_aut_ok())
         a = _assinatura(db_session, cliente_completo, status="ASSINADO")
-        resp = client.post(self.URL, json={**self.EVENTO, "event_type": "doc_refused", "status": "refused"}, headers={"X-Zapsign-Secret": "segredo-zap"})
+        resp = client.post(self.URL, json=_evento_aut(tipo="signature.rejected"), headers=self.H)
         assert resp.status_code == 200
         db_session.refresh(a)
         assert a.status == "ASSINADO"
@@ -332,6 +351,107 @@ def _cobranca(db_session, cliente, payment_id="pay_1", status="PENDENTE"):
     db_session.add(c)
     db_session.commit()
     return c
+
+
+# ================================================= Assinatura: excluir documento
+
+class TestExclusaoAssinatura:
+    def _excluir(self, client, csrf, assinatura_id):
+        return client.delete(f"/api/assinaturas/{assinatura_id}", headers={CSRF: csrf})
+
+    def test_exclui_no_provedor_e_no_app(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
+        chamadas: list = []
+        instalar_autentique(_aut_ok(chamadas))
+        a = _assinatura(db_session, cliente_completo)
+        assert self._excluir(client, csrf_admin, a.id).status_code == 204
+        assert len(chamadas) == 1 and b"deleteDocument" in chamadas[0].content and b"doc-123" in chamadas[0].content
+        assert db_session.query(Assinatura).count() == 0
+
+    def test_provedor_recusa_e_o_documento_continua_no_app(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
+        instalar_autentique(lambda req: httpx.Response(500, json={}))
+        a = _assinatura(db_session, cliente_completo)
+        assert self._excluir(client, csrf_admin, a.id).status_code == 502
+        assert db_session.query(Assinatura).count() == 1
+
+    def test_ja_removido_no_provedor_limpa_so_o_registro_local(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
+        instalar_autentique(lambda req: httpx.Response(200, json={"errors": [{"message": "Documento não encontrado"}]}))
+        a = _assinatura(db_session, cliente_completo)
+        assert self._excluir(client, csrf_admin, a.id).status_code == 204
+        assert db_session.query(Assinatura).count() == 0
+
+    def test_envio_que_falhou_sem_token_nem_chama_o_provedor(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
+        chamadas: list = []
+        instalar_autentique(_aut_ok(chamadas))
+        a = _assinatura(db_session, cliente_completo, token=None, status="ERRO")
+        assert self._excluir(client, csrf_admin, a.id).status_code == 204
+        assert chamadas == [] and db_session.query(Assinatura).count() == 0
+
+    def test_documento_assinado_nao_pode_ser_excluido(self, client, csrf_admin, cliente_completo, instalar_autentique, db_session):
+        chamadas: list = []
+        instalar_autentique(_aut_ok(chamadas))
+        a = _assinatura(db_session, cliente_completo, status="ASSINADO")
+        assert self._excluir(client, csrf_admin, a.id).status_code == 422
+        assert chamadas == [] and db_session.query(Assinatura).count() == 1
+
+    def test_inexistente_404(self, client, csrf_admin, instalar_autentique):
+        instalar_autentique(_aut_ok())
+        assert self._excluir(client, csrf_admin, 9999).status_code == 404
+
+    def test_so_admin_exclui(self, client, csrf_de, cliente_completo, instalar_autentique, db_session):
+        instalar_autentique(_aut_ok())
+        a = _assinatura(db_session, cliente_completo)
+        assert self._excluir(client, csrf_de(PADRAO), a.id).status_code == 403
+        assert db_session.query(Assinatura).count() == 1
+
+
+# ====================================================== Asaas: excluir cobranca
+
+class TestExclusaoAsaas:
+    def _excluir(self, client, csrf, cobranca_id):
+        return client.delete(f"/api/financeiro/cobrancas/{cobranca_id}", headers={CSRF: csrf})
+
+    def test_exclui_no_asaas_e_no_app(self, client, csrf_admin, cliente_completo, instalar_asaas, db_session):
+        chamadas: list = []
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            chamadas.append((req.method, req.url.path))
+            return httpx.Response(200, json={"deleted": True, "id": "pay_1"})
+
+        instalar_asaas(handler)
+        cobranca = _cobranca(db_session, cliente_completo)
+        resp = self._excluir(client, csrf_admin, cobranca.id)
+        assert resp.status_code == 204
+        assert chamadas == [("DELETE", "/v3/payments/pay_1")]
+        assert db_session.query(Cobranca).count() == 0
+
+    def test_asaas_recusa_e_a_cobranca_continua_no_app(self, client, csrf_admin, cliente_completo, instalar_asaas, db_session):
+        instalar_asaas(lambda req: httpx.Response(400, json={"errors": [{"description": "nao pode"}]}))
+        cobranca = _cobranca(db_session, cliente_completo)
+        assert self._excluir(client, csrf_admin, cobranca.id).status_code == 502
+        assert db_session.query(Cobranca).count() == 1
+
+    def test_ja_removida_no_asaas_limpa_so_o_registro_local(self, client, csrf_admin, cliente_completo, instalar_asaas, db_session):
+        instalar_asaas(lambda req: httpx.Response(404, json={}))
+        cobranca = _cobranca(db_session, cliente_completo)
+        assert self._excluir(client, csrf_admin, cobranca.id).status_code == 204
+        assert db_session.query(Cobranca).count() == 0
+
+    def test_cobranca_recebida_nao_pode_ser_excluida(self, client, csrf_admin, cliente_completo, instalar_asaas, db_session):
+        chamadas: list = []
+        instalar_asaas(_asaas_handler(chamadas))
+        cobranca = _cobranca(db_session, cliente_completo, status="RECEBIDA")
+        assert self._excluir(client, csrf_admin, cobranca.id).status_code == 422
+        assert chamadas == [] and db_session.query(Cobranca).count() == 1
+
+    def test_inexistente_404(self, client, csrf_admin, instalar_asaas):
+        instalar_asaas(_asaas_handler([]))
+        assert self._excluir(client, csrf_admin, 9999).status_code == 404
+
+    def test_so_admin_exclui(self, client, csrf_de, cliente_completo, instalar_asaas, db_session):
+        instalar_asaas(_asaas_handler([]))
+        cobranca = _cobranca(db_session, cliente_completo)
+        assert self._excluir(client, csrf_de(PADRAO), cobranca.id).status_code == 403
+        assert db_session.query(Cobranca).count() == 1
 
 
 def _evento_asaas(evento="PAYMENT_RECEIVED", id_evento="evt_1", payment="pay_1"):
@@ -492,7 +612,7 @@ class TestProvedorOpenRouter:
         enviado = json.dumps(vistos[0], ensure_ascii=False)
         for dado in ("123.456.789-09", "12.345.678/0001-90", "maria@x.com", "99999-1234", "111.222.333-44"):
             assert dado not in enviado
-        assert "[CPF]" in enviado and "[E-MAIL]" in enviado
+        assert "[CPF_1]" in enviado and "[EMAIL_1]" in enviado
         assert resp.json()["simulado"] is False and resp.json()["provedor"] == "openrouter"
 
     def test_prompt_de_sistema_inclui_exemplos_few_shot_da_materia(self):

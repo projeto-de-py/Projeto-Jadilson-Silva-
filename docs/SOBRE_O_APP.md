@@ -166,7 +166,7 @@ Na implementação, `models/notificacao.py` define a tabela, `repositories/notif
 | IA: caixa, sugestões, revisão e filtros | **Funcionando** com provedor **simulado** (sem modelo real) |
 | IA com modelo real | **Pronta no backend** (OpenRouter com modelo gratuito do Google, exige `OPENROUTER_API_KEY`); falta colar a chave e avaliar por área |
 | Notificações | **Ligadas ao backend** com deduplicação por usuário, avisos de prazo sob demanda, polling e toast no navegador |
-| Assinatura eletrônica (ZapSign) e cobrança (Asaas) | **Pronto no backend** com webhooks seguros e testes simulados; falta ligar as telas e testar com as contas reais (sandbox) |
+| Assinatura eletrônica (Autentique) e cobrança (Asaas) | **Pronto no backend** com webhooks seguros e testes simulados; falta ligar as telas e testar com as contas reais (sandbox) |
 | Integrações (BrasilAPI, Banco Central, DataJud) | **Funcionando** no backend; o DataJud só consulta com a chave pública do CNJ em `DATAJUD_API_KEY` |
 | IA treinada pela equipe (NER jurídico) | **Funcionando**: reconhece pessoas, leis, decisões e datas, com confiança (ver `ai-model/README.md`) |
 

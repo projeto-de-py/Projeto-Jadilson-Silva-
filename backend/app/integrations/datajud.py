@@ -156,7 +156,6 @@ class DataJudClient(ClienteHttp):
             raise IntegracaoErro(self.servico, "Resposta inesperada do DataJud.") from exc
         return [self._mapear(h.get("_source", {})) for h in hits if isinstance(h, dict)]
 
-    # ---------------------------------------------------------------- mapa
 
     def _mapear(self, fonte: dict) -> ProcessoExterno:
         movimentos = [self._movimento(m) for m in (fonte.get("movimentos") or []) if isinstance(m, dict)]

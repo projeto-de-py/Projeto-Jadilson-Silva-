@@ -1,6 +1,6 @@
 """Financeiro: cobranca de honorarios (Asaas). Somente o advogado principal opera."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status as http_status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin
@@ -63,6 +63,27 @@ def listar_cobrancas(
     servico: FinanceiroService = Depends(get_financeiro_service),
 ):
     return servico.cobrancas.listar(cliente_id=cliente_id, status=status, limite=limite)
+
+
+@router.delete(
+    "/cobrancas/{cobranca_id}",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    summary="Excluir cobranca no Asaas e no app (Admin; nao vale para cobranca ja recebida)",
+)
+def excluir_cobranca(
+    cobranca_id: int,
+    _admin: Usuario = Depends(require_admin),
+    servico: FinanceiroService = Depends(get_financeiro_service),
+):
+    try:
+        servico.excluir(cobranca_id)
+    except RegistroNaoEncontradoError as exc:
+        raise HTTPException(http_status.HTTP_404_NOT_FOUND, str(exc))
+    except CobrancaDadosInvalidosError as exc:
+        raise HTTPException(http_status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+    except IntegracaoErro as exc:
+        raise http_de_integracao(exc)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

@@ -21,7 +21,7 @@ class AssinaturaRepository:
         return self.db.get(Assinatura, assinatura_id)
 
     def buscar_por_token(self, token: str) -> Assinatura | None:
-        return self.db.scalar(select(Assinatura).where(Assinatura.zapsign_doc_token == token))
+        return self.db.scalar(select(Assinatura).where(Assinatura.documento_token == token))
 
     def listar(self, *, cliente_id: int | None = None, status: str | None = None, limite: int = 50) -> list[Assinatura]:
         stmt = select(Assinatura).order_by(Assinatura.criado_em.desc(), Assinatura.id.desc()).limit(limite)
@@ -30,6 +30,10 @@ class AssinaturaRepository:
         if status:
             stmt = stmt.where(Assinatura.status == status)
         return list(self.db.scalars(stmt))
+
+    def remover(self, assinatura: Assinatura) -> None:
+        self.db.delete(assinatura)
+        self.db.commit()
 
     def salvar(self, assinatura: Assinatura) -> Assinatura:
         self.db.add(assinatura)

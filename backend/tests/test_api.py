@@ -95,6 +95,7 @@ class TestSessao:
             "csrf": "x",
             "exp": 9_999_999_999,
         }
+        client.cookies.clear()  # sem isso o cookie do login continua sendo enviado junto com o forjado
         client.cookies.set(
             s.auth_cookie_name,
             pyjwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm),

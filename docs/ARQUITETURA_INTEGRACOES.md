@@ -20,7 +20,7 @@ como adicionar uma API nova sem bagunçar o que existe.
  CLIENTE     app/integrations/*.py      fala HTTP com UMA API externa e devolve dados tipados
    │
    ▼
- API externa (BrasilAPI, Banco Central, DataJud, ZapSign, Asaas, OpenRouter)
+ API externa (BrasilAPI, Banco Central, DataJud, Autentique, Asaas, OpenRouter)
 ```
 
 Regra de ouro: **cada camada só conhece a de baixo**. O cliente não conhece rotas nem banco; a rota não conhece
@@ -36,13 +36,13 @@ HTTP externo. Por isso dá para trocar uma API sem mexer no resto, e testar cada
 | `integrations/brasilapi.py` | `BrasilAPIClient` | Feriados, CEP, CNPJ (sem chave) |
 | `integrations/bcb.py` | `BancoCentralClient`, `SerieBCB` | Taxas de juros do SGS (sem chave) |
 | `integrations/datajud.py` | `NumeroCNJ`, `DataJudClient` | Valida número CNJ e consulta andamentos |
-| `services/zapsign.py` | `ZapSignService` | Assinatura eletrônica (herda `ClienteHttp`) |
+| `services/autentique.py` | `AutentiqueService` | Assinatura eletrônica (herda `ClienteHttp`) |
 | `services/asaas.py` | `AsaasService` | Cobrança Pix/boleto (herda `ClienteHttp`) |
 | `ia/provedores.py` | `ProvedorOpenRouter`, `ProvedorSimulado` | Modelo de IA (padrão "estratégia", ver §6) |
 | `services/calendario_service.py` | `CalendarioService` | Feriados de vários anos |
 | `services/juros_service.py` | `JurosService` | Compara taxa do contrato × média do Banco Central |
 | `services/processo_externo_service.py` | `ProcessoExternoService` | Número CNJ → DataJud → `ConsultaProcesso` |
-| `services/assinatura_service.py` | `AssinaturaService` | Valida o PDF, envia ao ZapSign, guarda e atualiza status |
+| `services/assinatura_service.py` | `AssinaturaService` | Valida o PDF, envia ao Autentique, guarda e atualiza status |
 | `services/financeiro_service.py` | `FinanceiroService` | Emite cobrança no Asaas, guarda parcelas, trata pagamento |
 | `api/routes/consultas.py` | — | `/api/consultas/*` (feriados, CEP, CNPJ, juros, processos) |
 | `api/routes/assinaturas.py`, `financeiro.py`, `webhooks.py` | — | Assinatura, cobrança e webhooks |
@@ -106,7 +106,7 @@ A mensagem de cada erro é **segura para exibir**: nunca leva token, cabeçalho 
 |---|---|---|
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_MODELOS_ALTERNATIVOS`, `IA_PROVEDOR` | IA | só com `IA_PROVEDOR=openrouter` |
 | `DATAJUD_API_KEY` | andamentos (chave **pública** do CNJ: <https://datajud-wiki.cnj.jus.br/api-publica/acesso>) | para consultar processos |
-| `ZAPSIGN_API_TOKEN`, `ZAPSIGN_WEBHOOK_SECRET` | assinatura | para assinar |
+| `AUTENTIQUE_API_TOKEN`, `AUTENTIQUE_WEBHOOK_SECRET` | assinatura | para assinar |
 | `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `ASAAS_API_URL` | cobrança (sandbox por padrão) | para cobrar |
 | `BRASILAPI_URL`, `BCB_SGS_URL`, `CONSULTAS_LIMITE_MINUTO` | consultas públicas (já têm padrão) | não |
 

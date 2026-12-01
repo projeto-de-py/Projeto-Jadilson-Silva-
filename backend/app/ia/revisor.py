@@ -33,8 +33,6 @@ def _contexto(texto: str, ini: int, fim: int, folga: int = 25) -> str:
     return ("…" if a else "") + texto[a:b].strip() + ("…" if b < len(texto) else "")
 
 
-# ------------------------------------------------------------------ digitacao
-
 # Só espaço ou tab entre as palavras: quebra de linha separa títulos e parágrafos.
 _REPETIDA = re.compile(r"\b([A-Za-zÀ-ÿ]{2,})[ \t]+\1\b", re.IGNORECASE)
 _ESPACO_ANTES = re.compile(r"[ \t]+([,.;:!?])")
@@ -77,8 +75,6 @@ def _digitacao(texto: str) -> list[Sugestao]:
     return achados
 
 
-# ------------------------------------------------------------------ gramatica
-
 _GRAMATICA = [
     (r"\bhouveram\b", "houve", "“Haver” no sentido de “existir” é impessoal: usa-se “houve”."),
     (r"\bhaja visto\b", "haja vista", "A expressão correta é “haja vista”."),
@@ -109,8 +105,6 @@ def _gramatica(texto: str) -> list[Sugestao]:
     return achados
 
 
-# --------------------------------------------------------------------- estilo
-
 def _estilo(texto: str) -> list[Sugestao]:
     achados: list[Sugestao] = []
     for frase in re.split(r"(?<=[.!?])\s+", texto):
@@ -128,8 +122,6 @@ def _estilo(texto: str) -> list[Sugestao]:
                 break
     return achados
 
-
-# ------------------------------------------------------------------------ tom
 
 def _tom(texto: str) -> list[Sugestao]:
     achados: list[Sugestao] = []
@@ -169,8 +161,6 @@ def _tom(texto: str) -> list[Sugestao]:
         ))
     return achados
 
-
-# -------------------------------------------------------------------- juridico
 
 def _tipo_da_peca(texto_norm: str, tipo_peca: str | None) -> str:
     base = normalizar(tipo_peca or "") + " " + texto_norm[:600]

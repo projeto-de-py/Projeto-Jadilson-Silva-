@@ -1,22 +1,16 @@
-"""Autentique (GraphQL v2): envio gratuito de documentos para assinatura eletronica + webhook.
-
-Documentacao oficial: https://docs.autentique.com.br/api
-Plano gratuito: ate 10 documentos/mes com validade juridica (MP 2.200-2/2001 e Lei 14.063/2020)
-e suporte a webhooks (eventos `document.finished`, `signature.accepted`, `signature.rejected`).
-
-Implementa a mesma interface do cliente de assinatura (`criar_documento` e `consultar_documento`)
-para que `AssinaturaService` funcione de forma transparente com Autentique ou ZapSign.
-"""
-
 import base64
 import json
+import re
 
 import httpx
 
 from app.config import get_settings
 from app.integrations.base import ClienteHttp
-from app.integrations.erros import IntegracaoErro
-from app.services.zapsign import so_digitos
+from app.integrations.erros import IntegracaoErro, IntegracaoNaoEncontradaError
+
+
+def so_digitos(texto: str | None) -> str:
+    return re.sub(r"\D", "", texto or "")
 
 MUTATION_CRIAR_DOCUMENTO = """
 mutation CreateDocumentMutation(
@@ -41,6 +35,12 @@ mutation CreateDocumentMutation(
       }
     }
   }
+}
+"""
+
+MUTATION_EXCLUIR_DOCUMENTO = """
+mutation ExcluirDocumento($id: UUID!) {
+  deleteDocument(id: $id)
 }
 """
 
@@ -99,6 +99,9 @@ class AutentiqueService(ClienteHttp):
             raise self._nao_configurada()
         return {"Authorization": f"Bearer {self._token}"}
 
+    def _cabecalhos(self) -> dict[str, str]:
+        return self._cabecalhos_auth()
+
     def criar_documento(
         self,
         *,
@@ -144,41 +147,27 @@ class AutentiqueService(ClienteHttp):
         pdf_bytes = base64.b64decode(pdf_base64)
 
         try:
-            if self._http is not None:
-                resp = self._http.post(
-                    self.base_url,
-                    headers=headers,
-                    data={
-                        "operations": json.dumps(operations),
-                        "map": json.dumps(mapa),
-                    },
-                    files={"0": (f"{nome[:40] or 'documento'}.pdf", pdf_bytes, "application/pdf")},
-                    timeout=self._timeout,
-                )
-            else:
-                with httpx.Client(timeout=self._timeout) as cliente:
-                    resp = cliente.post(
-                        self.base_url,
-                        headers=headers,
-                        data={
-                            "operations": json.dumps(operations),
-                            "map": json.dumps(mapa),
-                        },
-                        files={"0": (f"{nome[:40] or 'documento'}.pdf", pdf_bytes, "application/pdf")},
-                    )
+            resp = self._http.post(
+                self._base,
+                headers=headers,
+                data={
+                    "operations": json.dumps(operations),
+                    "map": json.dumps(mapa),
+                },
+                files={"0": (f"{nome[:40] or 'documento'}.pdf", pdf_bytes, "application/pdf")},
+            )
+        except httpx.TimeoutException as exc:
+            raise IntegracaoErro(self.servico, "O Autentique demorou demais para responder.") from exc
         except httpx.HTTPError as exc:
             raise IntegracaoErro(
                 self.servico, "Nao foi possivel conectar ao Autentique."
             ) from exc
 
-        if resp.status_code >= 400:
-            raise IntegracaoErro(
-                self.servico,
-                f"Autentique respondeu HTTP {resp.status_code}.",
-                status_http=resp.status_code,
-            )
-
-        dados = resp.json() if resp.content else {}
+        self._conferir_status(resp)  # 401/403, 404, 429 e demais erros viram IntegracaoErro com mensagem clara
+        try:
+            dados = resp.json() if resp.content else {}
+        except ValueError as exc:
+            raise IntegracaoErro(self.servico, "Resposta invalida do Autentique.", resp.status_code) from exc
         if dados.get("errors"):
             msg = dados["errors"][0].get("message") or "Erro GraphQL no Autentique."
             raise IntegracaoErro(self.servico, msg)
@@ -208,14 +197,25 @@ class AutentiqueService(ClienteHttp):
             else None,
         }
 
+    def excluir_documento(self, token: str) -> None:
+        """Remove o documento do Autentique (some do painel e o link de assinatura deixa de valer)."""
+        r = self._chamar("POST", "", json={"query": MUTATION_EXCLUIR_DOCUMENTO, "variables": {"id": token}})
+        if r.get("errors"):
+            msg = r["errors"][0].get("message") or "Erro ao excluir o documento no Autentique."
+            if re.search(r"n[aã]o (foi )?encontrad|not found|n[aã]o existe|does not exist", msg, re.IGNORECASE):
+                # Ja foi removido la (por exemplo, direto no painel): o chamador limpa so o registro local.
+                raise IntegracaoNaoEncontradaError(self.servico, msg)
+            raise IntegracaoErro(self.servico, msg)
+        if (r.get("data") or {}).get("deleteDocument") is not True:
+            raise IntegracaoErro(self.servico, "O Autentique nao confirmou a exclusao do documento.")
+
     def consultar_documento(self, token: str) -> dict:
         """Consulta o estado atual do documento no Autentique e normaliza `status`."""
-        headers = {**self._cabecalhos_auth(), "Content-Type": "application/json"}
         corpo = {
             "query": QUERY_CONSULTAR_DOCUMENTO,
             "variables": {"id": token},
         }
-        r = self._chamar("POST", "", json=corpo, headers=headers)
+        r = self._chamar("POST", "", json=corpo)  # a autenticacao vem de _cabecalhos()
         if r.get("errors"):
             msg = r["errors"][0].get("message") or "Erro ao consultar documento no Autentique."
             raise IntegracaoErro(self.servico, msg)

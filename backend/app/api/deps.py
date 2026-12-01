@@ -20,8 +20,6 @@ from app.services.permissao_service import PermissaoCasoService
 settings = get_settings()
 
 
-# ------------------------------------------------------------ repositories
-
 def get_usuario_repo(db: Session = Depends(get_db)) -> UsuarioRepository:
     return UsuarioRepository(db)
 
@@ -46,8 +44,6 @@ def get_usuario_caso_repo(db: Session = Depends(get_db)) -> UsuarioCasoRepositor
     return UsuarioCasoRepository(db)
 
 
-# --------------------------------------------------------------- services
-
 def get_permissao_service(
     permissoes: UsuarioCasoRepository = Depends(get_usuario_caso_repo),
     usuarios: UsuarioRepository = Depends(get_usuario_repo),
@@ -71,8 +67,6 @@ def get_caso_service(
         permissoes=permissoes,
     )
 
-
-# ------------------------------------------------------- autenticacao/autorizacao
 
 def _get_revogados(request: Request) -> TokenRevogados:
     return request.app.state.revogados

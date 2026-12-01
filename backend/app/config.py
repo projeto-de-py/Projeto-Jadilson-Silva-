@@ -97,19 +97,14 @@ class Settings(BaseSettings):
     voz_limite_minuto: int = 60  # trechos de audio por usuario/minuto
     voz_parcial_limite_minuto: int = 120  # previas enquanto a pessoa fala (~1 por segundo)
 
-    # ZapSign (assinatura eletronica). Segredos nunca vao para log nem resposta.
-    assinatura_provedor: str = "autentique"
+    # Autentique (assinatura eletronica). Segredos nunca vao para log nem resposta.
     autentique_api_url: str = "https://api.autentique.com.br/v2/graphql"
     autentique_api_token: SecretStr | None = None
     autentique_sandbox: bool = False
+    # O webhook e autenticado por um segredo compartilhado, enviado em um header
+    # configurado no painel do Autentique (nome abaixo).
     autentique_webhook_secret: SecretStr | None = None
     autentique_webhook_header: str = "X-Autentique-Secret"
-    zapsign_api_url: str = "https://api.zapsign.com.br/api/v1"
-    zapsign_api_token: SecretStr | None = None
-    # O webhook e autenticado por um segredo compartilhado, enviado em um header
-    # configurado no painel do ZapSign (nome abaixo).
-    zapsign_webhook_secret: SecretStr | None = None
-    zapsign_webhook_header: str = "X-Zapsign-Secret"
 
     # Asaas (cobranca). O padrao e o SANDBOX: producao so quando a URL for trocada de proposito.
     asaas_api_url: str = "https://api-sandbox.asaas.com/v3"
@@ -193,8 +188,8 @@ def validar_configuracao_seguranca(settings: Settings | None = None) -> None:
 
     if s.ia_provedor == "openrouter" and not s.openrouter_api_key:
         problemas.append("IA_PROVEDOR=openrouter exige OPENROUTER_API_KEY")
-    if s.zapsign_api_token and not s.zapsign_webhook_secret:
-        problemas.append("ZAPSIGN_API_TOKEN definido sem ZAPSIGN_WEBHOOK_SECRET (o webhook ficaria sem autenticacao)")
+    if s.autentique_api_token and not s.autentique_webhook_secret:
+        problemas.append("AUTENTIQUE_API_TOKEN definido sem AUTENTIQUE_WEBHOOK_SECRET (o webhook ficaria sem autenticacao)")
     if s.asaas_api_key and not s.asaas_webhook_token:
         problemas.append("ASAAS_API_KEY definido sem ASAAS_WEBHOOK_TOKEN (o webhook ficaria sem autenticacao)")
     if eh_producao(s) and s.asaas_api_key and "sandbox" in s.asaas_api_url:

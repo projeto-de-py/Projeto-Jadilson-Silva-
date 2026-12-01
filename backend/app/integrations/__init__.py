@@ -11,8 +11,8 @@ Como esta pasta se organiza (leia antes de mexer):
     bcb.py        BancoCentralClient-> series SGS: taxas de juros (gratuita, sem chave)
     datajud.py    DataJudClient     -> andamentos de processos    (gratuita, chave publica do CNJ)
 
-    (ZapSign, Asaas e o provedor de IA tambem seguem este padrao:
-     ver app/services/zapsign.py, app/services/asaas.py e app/ia/provedores.py)
+    (Autentique, Asaas e o provedor de IA tambem seguem este padrao:
+     ver app/services/autentique.py, app/services/asaas.py e app/ia/provedores.py)
 
 Regras de ouro:
 1. Um CLIENTE so sabe falar HTTP com UMA API e devolve dados ja tipados (dataclasses).

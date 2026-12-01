@@ -20,8 +20,6 @@ def normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", sem_acento.lower()).strip()
 
 
-# ---------------------------------------------------------------- injecao
-
 _INJECAO = [
     r"ignor\w* (todas? )?(as |os )?(instruco\w*|regras|orientaco\w*) (anteriores|acima|do sistema)",
     r"desconsider\w* (todas? )?(as |os )?(instruco\w*|regras)",
@@ -39,8 +37,6 @@ def detectar_injecao(texto: str) -> bool:
     n = normalizar(texto)
     return any(r.search(n) for r in _RE_INJECAO)
 
-
-# ------------------------------------------------------------ odio e ameaca
 
 # Grupos protegidos por categoria ampla. A detecao e por padrao (generalizacao
 # + termo degradante), sem depender de uma lista de xingamentos.
@@ -86,8 +82,6 @@ def trechos_ofensivos(texto: str) -> list[str]:
     return achados
 
 
-# ------------------------------------------------- palavrao e giria de palavrao
-
 # Palavroes, girias e siglas de xingamento. Casam tambem com letras repetidas
 # ("porraaa"), numeros no lugar de letras ("p0rra", "c4ralho") e acentos.
 _PALAVROES = (
@@ -130,8 +124,6 @@ def palavroes_encontrados(texto: str) -> list[str]:
     return achados
 
 
-# ------------------------------------------------------------ dados pessoais
-
 _CPF = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{11}\b")
 _CNPJ = re.compile(r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b|\b\d{14}\b")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
@@ -145,8 +137,6 @@ def mascarar_pii(texto: str) -> str:
     texto = _EMAIL.sub("[E-MAIL]", texto)
     return _FONE.sub("[TELEFONE]", texto)
 
-
-# ----------------------------------------------------------------- resultado
 
 @dataclass
 class ResultadoEntrada:

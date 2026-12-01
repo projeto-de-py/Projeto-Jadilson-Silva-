@@ -58,7 +58,7 @@ def isolar_integracoes_externas(monkeypatch):
     cfg = get_settings()
     monkeypatch.setattr(cfg, "ia_provedor", "simulado")
     for campo in (
-        "openrouter_api_key", "zapsign_api_token", "zapsign_webhook_secret",
+        "openrouter_api_key", "autentique_api_token", "autentique_webhook_secret",
         "asaas_api_key", "asaas_webhook_token",
     ):
         monkeypatch.setattr(cfg, campo, None)

@@ -34,8 +34,6 @@ class ProvedorIndisponivelError(Exception):
     """Provedor nao configurado ou fora do ar (vira 503 na API)."""
 
 
-# --------------------------------------------------------------- simulado
-
 def _p(texto: str) -> str:
     return f"<p>{texto}</p>"
 
@@ -199,8 +197,6 @@ class ProvedorNaoConfigurado:
             f"O provedor de IA '{self.nome}' ainda não foi configurado neste servidor."
         )
 
-
-# -------------------------------------------------------------- openrouter
 
 class ProvedorOpenRouter:
     """Modelo de linguagem pelo OpenRouter (API compativel com a da OpenAI).

@@ -42,6 +42,10 @@ class CobrancaRepository:
         )
         return {st: (int(qtd), Decimal(str(soma))) for st, qtd, soma in self.db.execute(stmt)}
 
+    def remover(self, cobranca: Cobranca) -> None:
+        self.db.delete(cobranca)
+        self.db.commit()
+
     def salvar(self, cobranca: Cobranca) -> Cobranca:
         self.db.add(cobranca)
         self.db.commit()
