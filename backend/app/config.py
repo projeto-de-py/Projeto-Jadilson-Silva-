@@ -147,6 +147,12 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
+    # Pasta com o build do frontend (Vite) servido pela propria API quando
+    # definida - usado no deploy do Render para manter API e SPA na mesma
+    # origem (o fetch do frontend usa credentials 'same-origin'). Vazio
+    # (padrao) = nao serve frontend: dev e testes continuam iguais.
+    frontend_dist: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -1,5 +1,6 @@
-# Producao - Oracle Cloud (guia: docs/DEPLOY_ORACLE.md).
-# Sobe MySQL + API + frontend. As variaveis vêm do .env da RAIZ
+# Ambiente LOCAL opcional - MySQL + API + frontend. O deploy oficial esta
+# no Render (guia: docs/DEPLOY_RENDER.md).
+# As variaveis vêm do .env da RAIZ
 # (cp .env.example .env e preencha - o .env nunca e versionado).
 #
 # Seguranca por design:

@@ -1,0 +1,15 @@
+# Contexto do build da imagem unica (Dockerfile da raiz - ver render.yaml).
+.git
+.github
+plans
+docs
+backend/tests
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.env
+**/.env.*
+**/*.db
+# Build local nao deve entrar: o stage do Dockerfile compila do zero.
+**/node_modules
+**/dist

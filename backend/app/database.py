@@ -30,6 +30,10 @@ def ativar_fks_sqlite(dbapi_connection, _conexao) -> None:
 engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,  # reconecta conexoes mortas do MySQL
+    # TiDB Cloud encerra conexoes ociosas (~30 min): recicla antes disso
+    # para o pool nunca devolver uma conexao ja morta (o pre_ping cobre o
+    # resto). Nao remover ao mudar de banco.
+    pool_recycle=300,
     connect_args=connect_args,
 )
 

@@ -3,11 +3,13 @@
 import secrets
 import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.routes import (
     agenda,
@@ -108,7 +110,9 @@ def create_app() -> FastAPI:
                 )
 
         resp = await call_next(request)
-        resp.headers["Cache-Control"] = "no-store"
+        # setdefault: rotas que definiram o proprio cache (assets do
+        # frontend) mantem o valor; o resto da API recebe no-store.
+        resp.headers.setdefault("Cache-Control", "no-store")
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"  # anti-clickjacking
         resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -127,6 +131,11 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         expose_headers=["Retry-After"],
     )
+
+    # Mais externa: comprime respostas > 1 kB (JSON da API e assets do
+    # frontend) quando o cliente aceita gzip. Respostas pequenas (ex.:
+    # /health) ficam intactas.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     prefix = settings.api_prefix
     app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["auth"])
@@ -206,6 +215,44 @@ def create_app() -> FastAPI:
         return schema
 
     app.openapi = openapi_com_csrf
+
+    # ---- Frontend embutido (deploy do Render: API + SPA na mesma origem) ----
+    # Registra SOMENTE quando FRONTEND_DIST aponta para um build existente
+    # (no container: /var/www/frontend - definido no Dockerfile da raiz). Em
+    # dev e testes a variavel fica vazia e nada muda nas rotas.
+    dist = Path(settings.frontend_dist)
+    index = dist / "index.html"
+    if settings.frontend_dist and index.is_file():
+        raiz = dist.resolve()
+
+        @app.api_route(
+            "/{caminho:path}", methods=["GET", "HEAD"], include_in_schema=False
+        )
+        def frontend(caminho: str) -> Response:
+            """Serve os arquivos do Vite; rota inexistente cai no index.
+
+            Qualquer caminho que NAO seja arquivo do build devolve o
+            index.html (fallback de SPA) - as rotas da API e /health sao
+            registradas antes e continuam vencendo. `resolve` +
+            `is_relative_to` barram path traversal (../) e symlinks que
+            escapasem da pasta do build.
+            """
+            # api_prefix vem como "/api"; o path param chega sem barra.
+            raiz_api = settings.api_prefix.lstrip("/")
+            if caminho == raiz_api or caminho.startswith(f"{raiz_api}/"):
+                # Endpoint de API inexistente: 404 JSON, nunca o index.
+                return JSONResponse({"detail": "Nao encontrado."}, status_code=404)
+            alvo = (dist / caminho).resolve()
+            if caminho and alvo.is_file() and alvo.is_relative_to(raiz):
+                # Assets do Vite levam hash no nome: cache imutavel ate o
+                # proximo build. O index (sem hash) nao pode ser cacheado.
+                cache = (
+                    "public, max-age=31536000, immutable"
+                    if caminho.startswith("assets/")
+                    else "no-cache"
+                )
+                return FileResponse(alvo, headers={"Cache-Control": cache})
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     return app
 

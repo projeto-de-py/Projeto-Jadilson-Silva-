@@ -60,14 +60,12 @@ jobs:
         run: npm run build
 
   docker:
-    name: Docker (build das imagens)
+    name: Docker (build da imagem de deploy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # Valida os Dockerfiles antes do deploy (esta maquina local nao tem Docker).
-      - name: Build imagem do backend
-        run: docker build -t jadilson-backend ./backend
-
-      - name: Build imagem do frontend
-        run: docker build -t jadilson-frontend ./frontend/frontend-jadilson
+      # Valida o Dockerfile da raiz (imagem unica do Render: frontend +
+      # API) antes do deploy - esta maquina local nao tem Docker.
+      - name: Build imagem unica (Render)
+        run: docker build -t jadilson-app .

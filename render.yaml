@@ -1,0 +1,48 @@
+# Blueprint do Render (guia: docs/DEPLOY_RENDER.md).
+#
+# UM servico com a API e o frontend na mesma origem: o fetch do frontend
+# usa credentials 'same-origin' (src/lib/api.js), entao os dois precisam
+# compartilhar dominio - dois servicos (subdominios) nunca enviariam o
+# cookie de sessao.
+version: "1"
+
+services:
+  - type: web
+    name: jadilson-silva
+    runtime: docker
+    # Oregon: mesma regiao do gateway do TiDB Cloud (AWS us-west-2) - menor
+    # latencia entre API e banco.
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Sonda de saude: o Render so considera o deploy estavel com /health ok
+    # e reinicia o servico se a API parar de responder.
+    healthCheckPath: /health
+    # Sobe somente quando a CI passar (jobs em .github/workflows/ci.yml).
+    autoDeployTrigger: checksPass
+    envVars:
+      # Travas de producao (app/config.py aborta o startup com valores fracos).
+      - key: APP_ENV
+        value: production
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      # Confia no X-Forwarded-For do proxy do Render para o rate limit por
+      # IP real do cliente (app/api/routes/auth.py).
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      # Mascara nomes de pessoas (NER) antes de enviar texto a IA externa.
+      - key: IA_MASCARAR_NOMES
+        value: "true"
+      # Segredo gerado pelo Render: 256 bits, nao aparece no painel nem no repo.
+      - key: JWT_SECRET
+        generateValue: true
+      # String de conexao do TiDB Cloud - cole no painel do Render (guia:
+      # docs/DEPLOY_RENDER.md, secao "DATABASE_URL"). TLS verificado via CA
+      # do sistema, sem parametros extras na URL.
+      - key: DATABASE_URL
+        sync: false
+      # Senha fixa do admin inicial (opcional). Se deixar vazio, o seed gera
+      # uma aleatoria e imprime UMA vez nos logs no primeiro deploy.
+      - key: ADMIN_SENHA_INICIAL
+        sync: false

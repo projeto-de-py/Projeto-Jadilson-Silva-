@@ -135,7 +135,7 @@ npm run lint              # ESLint (0 erros)
 | [`docs/FASE1_CADASTROS.md`](docs/FASE1_CADASTROS.md) … [`docs/FASE4_PRAZOS_COMPROMISSOS.md`](docs/FASE4_PRAZOS_COMPROMISSOS.md) | Documentação técnica por fase |
 | [`docs/SOBRE_O_APP.md`](docs/SOBRE_O_APP.md), [`docs/ARQUITETURA_INTEGRACOES.md`](docs/ARQUITETURA_INTEGRACOES.md) | Visão geral e integrações externas |
 | [`docs/ROTEIRO_PRE_ENTREGA.md`](docs/ROTEIRO_PRE_ENTREGA.md) | Roteiro de demonstração passo a passo |
-| [`docs/DEPLOY_ORACLE.md`](docs/DEPLOY_ORACLE.md) | Deploy na Oracle Cloud (Docker Compose + HTTPS grátis com sslip.io) |
+| [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) | Deploy no Render (serviço único grátis, HTTPS) + banco TiDB Cloud |
 
 > **Frontend — escopo real:** a **autenticação é contra a API real**
 > (login/sessão/logout pelo proxy `/api`) e, desde as Fases 5–7, **todas as
@@ -152,11 +152,13 @@ O login entrega um **JWT (HS256, 8h)** em cookie `HttpOnly` + `SameSite`; o Java
 
 Para produção futura: `APP_ENV=production` (a API aborta o startup se `JWT_SECRET` for fraco, cookie sem `Secure` ou CORS com curinga e desativa `/docs`), `AUTH_COOKIE_SECURE=true` (HTTPS), origem real em `CORS_ORIGINS` (nunca `*`), nginx à frente do uvicorn e um único worker (rate limit e blocklist de tokens moram em memória).
 
-**Deploy pronto:** `docker-compose.yml` (raiz) sobe MySQL + API + frontend com
-as travas de produção já forçadas, `Caddyfile` termina o HTTPS automático e o
-passo a passo completo está em [`docs/DEPLOY_ORACLE.md`](docs/DEPLOY_ORACLE.md)
-(usa o subdomínio grátis `<IP>.sslip.io` — não exige domínio próprio). A CI
-valida o build das duas imagens Docker a cada push.
+**Deploy pronto:** o blueprint [`render.yaml`](render.yaml) sobe API + frontend
+em um **único serviço grátis no Render** com HTTPS automático e o banco no
+**TiDB Cloud** (Starter grátis) — não exige domínio próprio (subdomínio
+`*.onrender.com`). Passo a passo em
+[`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md). A CI valida o build da
+imagem Docker a cada push e o Render só redesenha com a CI verde
+(`autoDeployTrigger: checksPass`).
 
 ## Estrutura do projeto
 

@@ -1,6 +1,6 @@
 # Imagem da API (FastAPI + Alembic).
 # Build:  docker build -t jadilson-backend ./backend
-# Runtime: gerenciado pelo docker-compose na raiz (ver docs/DEPLOY_ORACLE.md).
+# Runtime: docker-compose na raiz (ambiente local; deploy no Render: docs/DEPLOY_RENDER.md).
 FROM python:3.12-slim
 
 # Sem .pyc, logs direto no stdout (docker logs) e pip sem cache/interacao.
