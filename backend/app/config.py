@@ -125,6 +125,7 @@ class Settings(BaseSettings):
     asaas_api_url: str = "https://api-sandbox.asaas.com/v3"
     asaas_api_key: SecretStr | None = None
     asaas_webhook_token: SecretStr | None = None  # vem no header `asaas-access-token`
+    asaas_permitir_sandbox: bool = False  # true permite usar sandbox mesmo com APP_ENV=production
 
     # Consultas publicas (ver app/integrations). BrasilAPI e Banco Central nao usam chave.
     brasilapi_url: str = "https://brasilapi.com.br/api"
@@ -216,8 +217,8 @@ def validar_configuracao_seguranca(settings: Settings | None = None) -> None:
         problemas.append("AUTENTIQUE_API_TOKEN definido sem AUTENTIQUE_WEBHOOK_SECRET (o webhook ficaria sem autenticacao)")
     if s.asaas_api_key and not s.asaas_webhook_token:
         problemas.append("ASAAS_API_KEY definido sem ASAAS_WEBHOOK_TOKEN (o webhook ficaria sem autenticacao)")
-    if eh_producao(s) and s.asaas_api_key and "sandbox" in s.asaas_api_url:
-        problemas.append("ASAAS_API_URL aponta para o SANDBOX em producao")
+    if eh_producao(s) and s.asaas_api_key and "sandbox" in s.asaas_api_url and not s.asaas_permitir_sandbox:
+        problemas.append("ASAAS_API_URL aponta para o SANDBOX em producao (defina ASAAS_PERMITIR_SANDBOX=true para liberar em testes)")
 
     if not problemas:
         return
