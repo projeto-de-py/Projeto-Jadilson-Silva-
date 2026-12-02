@@ -1,0 +1,10 @@
+# Nao copiar para a imagem:
+node_modules
+dist
+tests
+.env
+.env.*
+*.md
+.vite
+.eslint*
+.prettier*

@@ -1,0 +1,21 @@
+# Nao copiar para a imagem (tamanho + NUNCA vazar segredo/dado local):
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.env
+.env.*
+*.db
+*.bak
+*.bak-*
+backup*.sql
+.local
+tests
+scripts
+.git
+.gitignore
+README.md
+pytest.ini
+requirements-dev.txt
+requirements-voz.txt

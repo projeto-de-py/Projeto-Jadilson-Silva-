@@ -1,0 +1,11 @@
+# HTTPS automatico (Let's Encrypt) gerido pelo Caddy instalado no host.
+# O Caddy pede o certificado, renova sozinho e recarrega sozinho.
+#
+# Troque SEU_IP pelo IP publico da VM da Oracle Cloud, por exemplo:
+#     129.153.10.42.sslip.io
+# ou use seu proprio dominio quando tiver (aponte o DNS para o IP da VM).
+# Guia completo: docs/DEPLOY_ORACLE.md
+SEU_IP.sslip.io {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

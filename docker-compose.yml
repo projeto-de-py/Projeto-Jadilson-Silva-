@@ -1,0 +1,77 @@
+# Producao - Oracle Cloud (guia: docs/DEPLOY_ORACLE.md).
+# Sobe MySQL + API + frontend. As variaveis vêm do .env da RAIZ
+# (cp .env.example .env e preencha - o .env nunca e versionado).
+#
+# Seguranca por design:
+#   - db e backend NAO publicam porta nenhuma (so a rede interna do compose);
+#   - o frontend so aceita conexoes de 127.0.0.1 no host (so o Caddy chega nele);
+#   - APP_ENV/AUTH_COOKIE_SECURE sao forcados aqui; um .env fraco derruba o
+#     startup da API (validacao fail-fast em app/config.py).
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-advocacia}
+      MYSQL_USER: ${MYSQL_USER:-advocacia}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Preencha MYSQL_PASSWORD no .env da raiz}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Preencha MYSQL_ROOT_PASSWORD no .env da raiz}
+    # Mesmo charset/collation do banco validado em producao local.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    # Toda a config vem do .env da raiz (env_file)...
+    env_file:
+      - .env
+    environment:
+      # ...e estes valores sao FORCADOS para producao, independentemente do .env.
+      APP_ENV: production
+      AUTH_COOKIE_SECURE: "true"
+      TRUST_PROXY_HEADERS: "true"
+      # Host do banco e o servico `db` do compose (nao localhost).
+      DATABASE_URL: "mysql+pymysql://${MYSQL_USER:-advocacia}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-advocacia}?charset=utf8mb4"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Sem porta publica: so o `frontend` alcanca (rede interna).
+    expose:
+      - "8000"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  frontend:
+    build: ./frontend/frontend-jadilson
+    restart: unless-stopped
+    depends_on:
+      - backend
+    # Somente o loopback do host: a entrada publica e o Caddy (HTTPS).
+    ports:
+      - "127.0.0.1:8080:8080"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  db-data:
+    name: jadilson-db-data
